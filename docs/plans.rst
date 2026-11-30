@@ -525,6 +525,7 @@ Plans that control the RunEngine:
     remove_suspender
     wait
     wait_for
+    call_in_thread
     null
     declare_progress
     update_progress

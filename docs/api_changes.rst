@@ -46,6 +46,10 @@ Added
 - ``bluesky.protocols.Watcher`` and ``bluesky.protocols.WatcherUpdate`` describe
   the callbacks passed to ``Watchable.watch``. ``Watchable`` is now generic in the
   type of the reported positions.
+- ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
+  thread, keeping the RunEngine's event loop free, and returns the function's
+  result to the plan.  The function is called once: a plan paused while it runs
+  waits for it on resume.
 
 Removed
 -------
@@ -61,6 +65,10 @@ Removed
 
 Fixed
 -----
+
+- A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
+  ``f`` or ``self`` through to the plan function instead of raising
+  ``TypeError``.
 
 - A plan aborted while parked in a ``wait_for`` cancels the tasks that wait was
   running.  Nothing else held a reference to them, and ``asyncio.wait`` does not
