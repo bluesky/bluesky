@@ -2,6 +2,7 @@ import collections
 import inspect
 import random
 import re
+from typing import Any
 from unittest.mock import patch
 
 import numpy as np
@@ -20,12 +21,13 @@ from bluesky.tests.utils import DocCollector, MsgCollector
 from bluesky.utils import RequestStop
 
 
-def _validate_start(start, expected_values):
+def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
     """Validate the start document metadata.
 
-    Expected values given as a ``set`` are compared ignoring order. This is for
-    metadata such as ``motors`` from ``scan_nd``, which is built from
-    ``cycler.keys`` (a set) and so has no guaranteed order.
+    Individual values in ``expected_values`` that are given as a ``set`` are
+    compared ignoring order. This is for metadata such as ``motors`` from
+    ``scan_nd``, which is built from ``cycler.keys`` (a set) and so has no
+    guaranteed order.
     """
 
     required_keys = {"plan_type", "plan_name", "num_points", "plan_args", "detectors", "shape", "hints"}
@@ -85,7 +87,7 @@ def _validate_start(start, expected_values):
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), 1, 2]},
                 "detectors": ["det"],
-                "motors": ["motor"],
+                "motors": ("motor",),
                 "num_points": 5,
                 "num_intervals": 4,
                 "shape": (5,),
@@ -107,7 +109,7 @@ def _validate_start(start, expected_values):
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), 1, 2, repr(hw.motor1), 3, 4]},
                 "detectors": ["det"],
-                "motors": ["motor", "motor1"],
+                "motors": ("motor", "motor1"),
                 "num_points": 5,
                 "num_intervals": 4,
                 "shape": (5,),
@@ -130,7 +132,7 @@ def _validate_start(start, expected_values):
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), -1, 1]},
                 "detectors": ["det"],
-                "motors": ["motor"],
+                "motors": ("motor",),
                 "num_points": 5,
                 "num_intervals": 4,
                 "shape": (5,),
@@ -152,7 +154,7 @@ def _validate_start(start, expected_values):
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), -1, 1, repr(hw.motor1), -2, 2]},
                 "detectors": ["det"],
-                "motors": ["motor", "motor1"],
+                "motors": ("motor", "motor1"),
                 "num_points": 5,
                 "num_intervals": 4,
                 "shape": (5,),
@@ -177,7 +179,7 @@ def _validate_start(start, expected_values):
                     "args": [repr(hw.motor), 1, 2, repr(hw.motor1), 4, 5, repr(hw.motor2), 7, 8],
                 },
                 "detectors": ["det"],
-                "motors": ["motor", "motor1", "motor2"],
+                "motors": ("motor", "motor1", "motor2"),
                 "num_points": 9,
                 "num_intervals": 8,
                 "shape": (9,),
@@ -199,7 +201,7 @@ def _validate_start(start, expected_values):
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 7, "args": [repr(hw.motor), -1, 1, repr(hw.motor1), -2, 2]},
                 "detectors": ["det"],
-                "motors": ["motor", "motor1"],
+                "motors": ("motor", "motor1"),
                 "num_points": 7,
                 "num_intervals": 6,
                 "shape": (7,),
@@ -255,7 +257,7 @@ def _validate_start(start, expected_values):
                     ]
                 },
                 "detectors": ["det"],
-                "motors": ["motor", "motor1", "motor2"],
+                "motors": ("motor", "motor1", "motor2"),
                 "num_points": 162,
                 "num_intervals": 161,
                 "extents": ([1, 2], [4, 5], [7, 8]),
@@ -281,7 +283,7 @@ def _validate_start(start, expected_values):
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"args": [repr(hw.motor), 1, 2, 3, repr(hw.motor1), 4, 5, 4, False]},
                 "detectors": ["det"],
-                "motors": ["motor", "motor1"],
+                "motors": ("motor", "motor1"),
                 "num_points": 12,
                 "num_intervals": 11,
                 "extents": ([1, 2], [4, 5]),
@@ -307,7 +309,7 @@ def _validate_start(start, expected_values):
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"args": [repr(hw.motor), -1, 1, 3, repr(hw.motor1), -2, 2, 4, False]},
                 "detectors": ["det"],
-                "motors": ["motor", "motor1"],
+                "motors": ("motor", "motor1"),
                 "num_points": 12,
                 "num_intervals": 11,
                 # Extents are relative to the starting position
@@ -379,7 +381,7 @@ def _validate_start(start, expected_values):
                     "snake_axes": "False",
                 },
                 "detectors": ["det"],
-                "motors": ["motor", "motor1"],
+                "motors": ("motor", "motor1"),
                 "num_points": 12,
                 "num_intervals": 11,
                 "extents": ([1, 3], [4, 7]),
@@ -405,7 +407,7 @@ def _validate_start(start, expected_values):
                     "snake_axes": "False",
                 },
                 "detectors": ["det"],
-                "motors": ["motor", "motor1"],
+                "motors": ("motor", "motor1"),
                 "num_points": 12,
                 "num_intervals": 11,
                 "extents": ([1, 3], [4, 7]),
@@ -715,7 +717,7 @@ def _validate_start(start, expected_values):
                 # The second motor moves half as far as the first
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor1), -1, 1, repr(hw.motor2), -0.5, 0.5]},
                 "detectors": ["det"],
-                "motors": ["motor1", "motor2"],
+                "motors": ("motor1", "motor2"),
                 "num_points": 5,
                 "num_intervals": 4,
                 "shape": (5,),
@@ -756,6 +758,18 @@ def test_plan_expected_metadata(RE, hw, plan, expected):
 
     assert len(c.start) == 1
     _validate_start(c.start[0], expected(hw))
+
+
+def test_count_num_none_metadata(hw):
+    # count with num=None runs until interrupted, so inspect the open_run
+    # metadata directly instead of running the plan.
+    open_run = next(msg for msg in bp.count([hw.det], num=None) if msg.command == "open_run")
+    md = open_run.kwargs
+
+    assert md["plan_name"] == "count"
+    assert md["num_points"] is None
+    assert md["num_intervals"] is None
+    assert md["shape"] is None
 
 
 def test_ops_dimension_hints(RE, hw):

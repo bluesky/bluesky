@@ -114,7 +114,7 @@ def count(
         "detectors": [det.name for det in detectors],
         "num_points": num,
         "num_intervals": num_intervals,
-        "shape": (num,),
+        "shape": None if num is None else (num,),
         "plan_args": {"detectors": list(map(repr, detectors)), "num": num, "delay": delay},
         "plan_name": "count",
         "hints": {},
@@ -367,7 +367,7 @@ def list_grid_scan(
         "plan_pattern": "outer_list_product",
         "plan_pattern_args": dict(args=md_args, snake_axes=repr(snake_axes)),  # noqa: C408
         "plan_pattern_module": plan_patterns.__name__,
-        "motors": motor_names,
+        "motors": tuple(motor_names),
         "hints": {},
     }
     _md.update(md or {})  # type: ignore
@@ -1087,6 +1087,14 @@ def scan_nd(
     :func:`bluesky.plans.inner_product_scan`
     :func:`bluesky.plans.grid_scan`
 
+    Notes
+    -----
+    The ``"shape"`` metadata defaults to ``(len(cycler),)``, i.e. the scan is
+    treated as one-dimensional, because a cycler alone does not describe how
+    its points are arranged. Plans that know the shape of the scan (such as
+    :func:`bluesky.plans.grid_scan`) override this by passing ``"shape"`` in
+    ``md``, as can users.
+
     Examples
     --------
     >>> from cycler import cycler
@@ -1285,7 +1293,7 @@ def scan(
         )
 
     md_args = list(chain(*((repr(motor), start, stop) for motor, start, stop in partition(3, args))))
-    motor_names = [motor.name for motor, start, stop in partition(3, args)]
+    motor_names = tuple(motor.name for motor, start, stop in partition(3, args))
     md = md or {}
     _md = {
         "plan_args": {
@@ -1494,7 +1502,7 @@ def grid_scan(
         "plan_pattern": "outer_product",
         "plan_pattern_args": dict(args=md_args),  # noqa: C408
         "plan_pattern_module": plan_patterns.__name__,
-        "motors": motor_names,
+        "motors": tuple(motor_names),
         "hints": {},
     }
     _md.update(md or {})
