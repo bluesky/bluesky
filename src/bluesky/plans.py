@@ -71,6 +71,9 @@ def count(
     *,
     per_shot: PerShot | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "count",
     delay_after_completion: bool = False,
 ) -> MsgGenerator[str]:
     """
@@ -95,6 +98,10 @@ def count(
 
     md : dict, optional
         metadata
+    parent_progress_scope : str, optional
+        name of a parent progress scope to nest under
+    progress_units : str, optional
+        the unit label shown in progress updates; default is ``"count"``.
     delay_after_completion : bool, optional
         If False (default), ``delay`` is the time from the start of one reading
         to the start of the next, so the time each reading takes is subtracted
@@ -135,11 +142,15 @@ def count(
     def inner_count() -> MsgGenerator[str]:
         if predeclare:
             yield from bps.declare_stream(*detectors, name="primary")
+
         return (
             yield from bps.repeat(
                 partial(msg_per_step, detectors),
                 num=num,
                 delay=delay,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
                 delay_after_completion=delay_after_completion,
             )
         )
@@ -152,6 +163,9 @@ def list_scan(
     *args: Movable[Any] | Sequence[Any],
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one or more variables in steps simultaneously (inner product).
@@ -242,7 +256,17 @@ def list_scan(
 
     full_cycler = plan_patterns.inner_list_product(args)
 
-    return (yield from scan_nd(detectors, full_cycler, per_step=per_step, md=_md))
+    return (
+        yield from scan_nd(
+            detectors,
+            full_cycler,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
+        )
+    )
 
 
 def rel_list_scan(
@@ -250,6 +274,9 @@ def rel_list_scan(
     *args: Movable | Any,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one variable in steps relative to current position.
@@ -297,7 +324,17 @@ def rel_list_scan(
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_relative_list_scan():
-        return (yield from list_scan(detectors, *args, per_step=per_step, md=_md))
+        return (
+            yield from list_scan(
+                detectors,
+                *args,
+                per_step=per_step,
+                md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
+            )
+        )
 
     return (yield from inner_relative_list_scan())
 
@@ -308,6 +345,10 @@ def list_grid_scan(
     snake_axes: bool = False,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
+    per_dim_progress: bool = False,
 ) -> MsgGenerator[str]:
     """
     Scan over a mesh; each motor is on an independent trajectory.
@@ -339,6 +380,14 @@ def list_grid_scan(
         for details.
     md: dict, optional
         metadata
+    progress_scope: str, optional
+        the name to use for progress updates for this scan.
+    parent_progress_scope: str, optional
+        the name of the parent progress scope, if any.
+    progress_units: str, optional
+        the unit label shown in progress updates; default is ``"step"``.
+    per_dim_progress: bool, optional
+        whether to show progress for each dimension separately, in addition to overall progress.
 
     See Also
     --------
@@ -378,7 +427,22 @@ def list_grid_scan(
     except (AttributeError, KeyError):
         ...
 
-    return (yield from scan_nd(detectors, full_cycler, per_step=per_step, md=_md))
+    progress_dims = None
+    if per_dim_progress and progress_scope is not None:
+        progress_dims = [(motor.name, len(pos_list)) for motor, pos_list in partition(2, args)]
+
+    return (
+        yield from scan_nd(
+            detectors,
+            full_cycler,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
+            progress_dims=progress_dims,
+        )
+    )
 
 
 def rel_list_grid_scan(
@@ -387,6 +451,10 @@ def rel_list_grid_scan(
     snake_axes: bool = False,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
+    per_dim_progress: bool = False,
 ) -> MsgGenerator[str]:
     """
     Scan over a mesh; each motor is on an independent trajectory. Each point is
@@ -422,6 +490,8 @@ def rel_list_grid_scan(
         for details.
     md : dict, optional
         metadata
+    per_dim_progress : bool, optional
+        whether to show progress for each dimension separately, in addition to overall progress.
 
     See Also
     --------
@@ -438,7 +508,19 @@ def rel_list_grid_scan(
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_relative_list_grid_scan():
-        return (yield from list_grid_scan(detectors, *args, snake_axes=snake_axes, per_step=per_step, md=_md))
+        return (
+            yield from list_grid_scan(
+                detectors,
+                *args,
+                snake_axes=snake_axes,
+                per_step=per_step,
+                md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
+                per_dim_progress=per_dim_progress,
+            )
+        )
 
     return (yield from inner_relative_list_grid_scan())
 
@@ -452,6 +534,9 @@ def _scan_1d(
     *,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one variable in equally spaced steps.
@@ -515,8 +600,17 @@ def _scan_1d(
     @bpp.stage_decorator([*detectors, motor])
     @bpp.run_decorator(md=_md)
     def inner_scan():
-        for step in steps:
+        if progress_scope is not None:
+            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
+            yield from bps.update_progress(progress_scope, current=0, initial=0, target=num, unit=progress_units)
+        for i, step in enumerate(steps):
             yield from per_step(detectors, motor, step)
+            if progress_scope is not None:
+                yield from bps.update_progress(
+                    progress_scope, current=i + 1, initial=0, target=num, unit=progress_units
+                )
+        if progress_scope is not None:
+            yield from bps.update_progress(progress_scope, done=True)
 
     return (yield from inner_scan())
 
@@ -530,6 +624,9 @@ def _rel_scan_1d(
     *,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one variable in equally spaced steps relative to current positon.
@@ -563,7 +660,20 @@ def _rel_scan_1d(
     @bpp.reset_positions_decorator([motor])
     @bpp.relative_set_decorator([motor])
     def inner_relative_scan():
-        return (yield from _scan_1d(detectors, motor, start, stop, num, per_step=per_step, md=_md))
+        return (
+            yield from _scan_1d(
+                detectors,
+                motor,
+                start,
+                stop,
+                num,
+                per_step=per_step,
+                md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
+            )
+        )
 
     return (yield from inner_relative_scan())
 
@@ -575,6 +685,9 @@ def log_scan(
     stop: float,
     num: int,
     *,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
 ) -> MsgGenerator[str]:
@@ -644,8 +757,17 @@ def log_scan(
     def inner_log_scan():
         if predeclare:
             yield from bps.declare_stream(motor, *detectors, name="primary")
-        for step in steps:
+        if progress_scope is not None:
+            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
+            yield from bps.update_progress(progress_scope, current=0, initial=0, target=num, unit=progress_units)
+        for i, step in enumerate(steps):
             yield from per_step(detectors, motor, step)
+            if progress_scope is not None:
+                yield from bps.update_progress(
+                    progress_scope, current=i + 1, initial=0, target=num, unit=progress_units
+                )
+        if progress_scope is not None:
+            yield from bps.update_progress(progress_scope, done=True)
 
     return (yield from inner_log_scan())
 
@@ -659,6 +781,9 @@ def rel_log_scan(
     *,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one variable in log-spaced steps relative to current position.
@@ -692,7 +817,20 @@ def rel_log_scan(
     @bpp.reset_positions_decorator([motor])
     @bpp.relative_set_decorator([motor])
     def inner_relative_log_scan():
-        return (yield from log_scan(detectors, motor, start, stop, num, per_step=per_step, md=_md))
+        return (
+            yield from log_scan(
+                detectors,
+                motor,
+                start,
+                stop,
+                num,
+                per_step=per_step,
+                md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
+            )
+        )
 
     return (yield from inner_relative_log_scan())
 
@@ -710,6 +848,9 @@ def adaptive_scan(
     threshold: float | None = 0.8,
     *,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one variable with adaptively tuned step size.
@@ -787,6 +928,8 @@ def adaptive_scan(
         devices = tuple(utils.separate_devices([*detectors, motor]))
         if BLUESKY_PREDECLARE:
             yield from bps.declare_stream(*devices, name="primary")
+        if progress_scope is not None:
+            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
         while next_pos * direction_sign < stop * direction_sign:
             yield Msg("checkpoint")
             yield from bps.mv(motor, next_pos)
@@ -804,6 +947,13 @@ def adaptive_scan(
                     cur_I = cur_det[target_field]["value"]
                     target_field_found = True
             yield Msg("save")
+            if progress_scope is not None:
+                yield from bps.update_progress(
+                    progress_scope,
+                    current=next_pos,
+                    initial=start,
+                    target=stop,
+                )
             if not target_field_found:
                 raise ValueError(
                     f"target_field {target_field!r} was not found in the readings of any of the "
@@ -832,6 +982,8 @@ def adaptive_scan(
                 past_I = cur_I
                 step = 0.2 * new_step + 0.8 * step
             next_pos += step * direction_sign
+        if progress_scope is not None:
+            yield from bps.update_progress(progress_scope, done=True)
 
     return (yield from adaptive_core())
 
@@ -849,6 +1001,9 @@ def rel_adaptive_scan(
     threshold: float | None = 0.8,
     *,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Relative scan over one variable with adaptively tuned step size.
@@ -901,6 +1056,9 @@ def rel_adaptive_scan(
                 backstep,
                 threshold,
                 md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
             )
         )
 
@@ -919,6 +1077,9 @@ def tune_centroid(
     snake: bool = False,
     *,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     r"""
     plan: tune a motor to the centroid of signal(motor)
@@ -1023,6 +1184,18 @@ def tune_centroid(
         sum_xI = 0
         if BLUESKY_PREDECLARE:
             yield from bps.declare_stream(motor, *detectors, name="primary")  # type: ignore
+
+        if progress_scope is not None:
+            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
+            yield from bps.update_progress(progress_scope, fraction=0.0, unit=progress_units)
+
+        # tune_centroid converges by shrinking the step each pass until it
+        # reaches min_step, so progress is the fraction of that shrink (on a
+        # log scale) completed, interpolated by the points done in the pass.
+        initial_step = abs(step)
+        total_reduction = np.log(initial_step / min_step) if initial_step > min_step else 0.0
+        points_in_pass = 0
+
         while abs(step) >= min_step and low_limit <= next_pos <= high_limit:
             yield Msg("checkpoint")
             yield from bps.mv(motor, next_pos)  # type: ignore      # Movable
@@ -1031,12 +1204,22 @@ def tune_centroid(
             sum_I += cur_I
             position = ret[motor_name]["value"]
             sum_xI += position * cur_I
+            points_in_pass += 1
+
+            if progress_scope is not None and total_reduction > 0:
+                completed = np.log(initial_step / abs(step))
+                frac = (completed + min(points_in_pass / num, 1.0) * np.log(step_factor)) / total_reduction
+                yield from bps.update_progress(
+                    progress_scope, fraction=float(np.clip(frac, 0.0, 1.0)), unit=progress_units
+                )
 
             next_pos += step
             in_range = min(start, stop) <= next_pos <= max(start, stop)
 
             if not in_range:
                 if sum_I == 0:
+                    if progress_scope is not None:
+                        yield from bps.update_progress(progress_scope, done=True)
                     return
                 peak_position = sum_xI / sum_I  # centroid
                 sum_I, sum_xI = 0, 0  # reset for next pass
@@ -1047,6 +1230,7 @@ def tune_centroid(
                     start, stop = stop, start
                 step = (stop - start) / (num - 1)
                 next_pos = start
+                points_in_pass = 0
                 # print("peak position = {}".format(peak_position))
                 # print("start = {}".format(start))
                 # print("stop = {}".format(stop))
@@ -1057,6 +1241,9 @@ def tune_centroid(
             # print("final position = {}".format(peak_position))
             yield from bps.mv(motor, peak_position)  # type: ignore      # Movable
 
+        if progress_scope is not None:
+            yield from bps.update_progress(progress_scope, done=True)
+
     return (yield from _tune_core(start, stop, num, signal))
 
 
@@ -1066,6 +1253,10 @@ def scan_nd(
     *,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
+    progress_dims: Sequence[tuple[str, int]] | None = None,
 ) -> MsgGenerator[str]:
     """
     Scan over an arbitrary N-dimensional trajectory.
@@ -1081,6 +1272,17 @@ def scan_nd(
         for details.
     md : dict, optional
         metadata
+    progress_scope : str, optional
+        the name to use for progress updates for this scan.
+    parent_progress_scope : str, optional
+        the name of the parent progress scope, if any.
+    progress_units : str, optional
+        the unit label shown in progress updates; default is ``"step"``.
+    progress_dims : list of (name, num) tuples, optional
+        If given, also report progress for each dimension of an outer-product
+        trajectory, as child scopes ``f"{progress_scope}/{name}"``. Dimensions
+        are listed slowest first, and the product of their ``num`` values must
+        equal the length of ``cycler``. Requires ``progress_scope``.
 
     See Also
     --------
@@ -1137,7 +1339,7 @@ def scan_nd(
         # Ensure that the user-defined per-step has the expected signature.
         sig = inspect.signature(per_step)
 
-        def _verify_1d_step(sig):
+        def _verify_1d_step(sig: inspect.Signature):
             if len(sig.parameters) < 3:
                 return False
             for name, (p_name, p) in zip_longest(["detectors", "motor", "step"], sig.parameters.items()):
@@ -1154,7 +1356,7 @@ def scan_nd(
 
             return True
 
-        def _verify_nd_step(sig):
+        def _verify_nd_step(sig: inspect.Signature):
             if len(sig.parameters) < 3:
                 return False
             for name, (p_name, p) in zip_longest(["detectors", "step", "pos_cache"], sig.parameters.items()):
@@ -1202,14 +1404,61 @@ def scan_nd(
     pos_cache: dict = defaultdict(lambda: None)  # where last position is stashed
     cycler = utils.merge_cycler(cycler)
     motors = list(cycler.keys)
+    num_steps = len(cycler)
+
+    dim_list = list(progress_dims or [])
+    if dim_list:
+        if progress_scope is None:
+            raise ValueError("progress_dims requires progress_scope to be set.")
+        if int(np.prod([count for _, count in dim_list])) != num_steps:
+            raise ValueError(
+                f"The product of the progress_dims counts {[count for _, count in dim_list]} "
+                f"does not match the number of points in the trajectory ({num_steps})."
+            )
+
+    def _update_dim_progress(flat_index: int):
+        # flat_index is the 1-based count of completed points
+        remaining = flat_index - 1  # zero-based index of the point just completed
+        dim_counts = [count for _, count in dim_list]
+        for dim_i, (name, count) in enumerate(dim_list):
+            suffix = int(np.prod(dim_counts[dim_i + 1 :])) if dim_i + 1 < len(dim_list) else 1
+            dim_pos = (remaining // suffix) % count
+            # The dimension only ticks over once all faster dimensions complete
+            ticked = flat_index % suffix == 0 or dim_i == len(dim_list) - 1
+            yield from bps.update_progress(
+                f"{progress_scope}/{name}",
+                current=dim_pos + 1 if ticked else dim_pos,
+                initial=0,
+                target=count,
+                unit=progress_units,
+            )
 
     @bpp.stage_decorator(list(detectors) + motors)
     @bpp.run_decorator(md=_md)
     def inner_scan_nd():
         if predeclare:
             yield from bps.declare_stream(*motors, *detectors, name="primary")
-        for step in list(cycler):
+        if progress_scope is not None:
+            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
+            yield from bps.update_progress(
+                progress_scope, current=0, initial=0, target=num_steps, unit=progress_units
+            )
+            for name, count in dim_list:
+                yield from bps.declare_progress(name=f"{progress_scope}/{name}", parent=progress_scope)
+                yield from bps.update_progress(
+                    f"{progress_scope}/{name}", current=0, initial=0, target=count, unit=progress_units
+                )
+        for i, step in enumerate(cycler):
             yield from per_step(detectors, step, pos_cache)
+            if progress_scope is not None:
+                yield from bps.update_progress(
+                    progress_scope, current=i + 1, initial=0, target=num_steps, unit=progress_units
+                )
+                yield from _update_dim_progress(i + 1)
+        if progress_scope is not None:
+            for name, _ in reversed(dim_list):
+                yield from bps.update_progress(f"{progress_scope}/{name}", done=True)
+            yield from bps.update_progress(progress_scope, done=True)
 
     return (yield from inner_scan_nd())
 
@@ -1220,12 +1469,24 @@ def inner_product_scan(
     *args: Movable | Any,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[None]:
     # For scan, num is the _last_ positional arg instead of the first one.
     # Notice the swapped order here.
     md = md or {}
     md.setdefault("plan_name", "inner_product_scan")
-    yield from scan(detectors, *args, num, per_step=None, md=md)
+    yield from scan(
+        detectors,
+        *args,
+        num,
+        per_step=None,
+        md=md,
+        progress_scope=progress_scope,
+        parent_progress_scope=parent_progress_scope,
+        progress_units=progress_units,
+    )
 
 
 def scan(
@@ -1234,6 +1495,9 @@ def scan(
     num: int | None = None,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one multi-motor trajectory.
@@ -1335,7 +1599,17 @@ def scan(
 
     full_cycler = plan_patterns.inner_product(num=num, args=args)
 
-    return (yield from scan_nd(detectors, full_cycler, per_step=per_step, md=_md))
+    return (
+        yield from scan_nd(
+            detectors,
+            full_cycler,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
+        )
+    )
 
 
 def grid_scan(
@@ -1344,6 +1618,10 @@ def grid_scan(
     snake_axes: Iterable | bool | None = None,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
+    per_dim_progress: bool = False,
 ) -> MsgGenerator[str]:
     """
     Scan over a mesh; each motor is on an independent trajectory.
@@ -1375,6 +1653,14 @@ def grid_scan(
         for details.
     md: dict, optional
         metadata
+    progress_scope: str, optional
+        the name to use for progress updates for this scan.
+    parent_progress_scope: str, optional
+        the name of the parent progress scope, if any.
+    progress_units: str, optional
+        the unit label shown in progress updates; default is ``"step"``.
+    per_dim_progress: bool, optional
+        whether to show progress for each dimension separately, in addition to overall progress.
 
     See Also
     --------
@@ -1512,7 +1798,22 @@ def grid_scan(
     except (AttributeError, KeyError):
         ...
 
-    return (yield from scan_nd(detectors, full_cycler, per_step=per_step, md=_md))
+    progress_dims = None
+    if per_dim_progress and progress_scope is not None:
+        progress_dims = [(motor.name, num) for motor, start, stop, num, snake in chunk_args]
+
+    return (
+        yield from scan_nd(
+            detectors,
+            full_cycler,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
+            progress_dims=progress_dims,
+        )
+    )
 
 
 def rel_grid_scan(
@@ -1521,6 +1822,10 @@ def rel_grid_scan(
     snake_axes: Iterable | bool | None = None,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
+    per_dim_progress: bool = False,
 ) -> MsgGenerator[str]:
     """
     Scan over a mesh relative to current position.
@@ -1569,7 +1874,19 @@ def rel_grid_scan(
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_rel_grid_scan():
-        return (yield from grid_scan(detectors, *args, snake_axes=snake_axes, per_step=per_step, md=_md))
+        return (
+            yield from grid_scan(
+                detectors,
+                *args,
+                snake_axes=snake_axes,
+                per_step=per_step,
+                md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
+                per_dim_progress=per_dim_progress,
+            )
+        )
 
     return (yield from inner_rel_grid_scan())
 
@@ -1580,12 +1897,24 @@ def relative_inner_product_scan(  # type: ignore
     *args: Movable | Any,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     # For rel_scan, num is the _last_ positional arg instead of the first one.
     # Notice the swapped order here.
     md = md or {}
     md.setdefault("plan_name", "relative_inner_product_scan")
-    yield from rel_scan(detectors, *args, num, per_step=per_step, md=md)
+    yield from rel_scan(
+        detectors,
+        *args,
+        num,
+        per_step=per_step,
+        md=md,
+        progress_scope=progress_scope,
+        parent_progress_scope=parent_progress_scope,
+        progress_units=progress_units,
+    )
 
 
 def rel_scan(
@@ -1594,6 +1923,9 @@ def rel_scan(
     num: int | None = None,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Scan over one multi-motor trajectory relative to current position.
@@ -1638,7 +1970,18 @@ def rel_scan(
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_rel_scan():
-        return (yield from scan(detectors, *args, num=num, per_step=per_step, md=_md))
+        return (
+            yield from scan(
+                detectors,
+                *args,
+                num=num,
+                per_step=per_step,
+                md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
+            )
+        )
 
     return (yield from inner_rel_scan())
 
@@ -1744,6 +2087,9 @@ def spiral_fermat(
     tilt: float | None = 0.0,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """Absolute fermat spiral scan, centered around (x_start, y_start)
 
@@ -1832,7 +2178,17 @@ def spiral_fermat(
         _md["hints"].update({"dimensions": dimensions})  # type: ignore
     _md.update(md or {})
 
-    return (yield from scan_nd(detectors, cyc, per_step=per_step, md=_md))
+    return (
+        yield from scan_nd(
+            detectors,
+            cyc,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
+        )
+    )
 
 
 def rel_spiral_fermat(
@@ -1848,6 +2204,9 @@ def rel_spiral_fermat(
     tilt: float | None = 0.0,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """Relative fermat spiral scan
 
@@ -1906,6 +2265,9 @@ def rel_spiral_fermat(
                 tilt=tilt,
                 per_step=per_step,
                 md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
             )
         )
 
@@ -1927,6 +2289,9 @@ def spiral(
     tilt: float | None = 0.0,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """Spiral scan, centered around (x_start, y_start)
 
@@ -2013,7 +2378,17 @@ def spiral(
         _md["hints"].update({"dimensions": dimensions})  # type: ignore
     _md.update(md or {})  # type: ignore
 
-    return (yield from scan_nd(detectors, cyc, per_step=per_step, md=_md))
+    return (
+        yield from scan_nd(
+            detectors,
+            cyc,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
+        )
+    )
 
 
 def rel_spiral(
@@ -2029,6 +2404,9 @@ def rel_spiral(
     tilt: float = 0.0,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """Relative spiral scan
 
@@ -2084,6 +2462,9 @@ def rel_spiral(
                 tilt=tilt,
                 per_step=per_step,
                 md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
             )
         )
 
@@ -2103,6 +2484,9 @@ def spiral_square(
     *,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """Absolute square spiral scan, centered around (x_center, y_center)
 
@@ -2185,7 +2569,17 @@ def spiral_square(
     except (AttributeError, KeyError):
         ...
 
-    return (yield from scan_nd(detectors, cyc, per_step=per_step, md=_md))
+    return (
+        yield from scan_nd(
+            detectors,
+            cyc,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
+        )
+    )
 
 
 def rel_spiral_square(
@@ -2199,6 +2593,9 @@ def rel_spiral_square(
     *,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """Relative square spiral scan, centered around current (x, y) position.
 
@@ -2252,6 +2649,9 @@ def rel_spiral_square(
                 y_num,
                 per_step=per_step,
                 md=_md,
+                progress_scope=progress_scope,
+                parent_progress_scope=parent_progress_scope,
+                progress_units=progress_units,
             )
         )
 
@@ -2413,6 +2813,9 @@ def x2x_scan(
     *,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "step",
 ) -> MsgGenerator[str]:
     """
     Relatively scan over two motors in a 2:1 ratio
@@ -2460,7 +2863,19 @@ def x2x_scan(
     _md.update(md or {})
     return (
         yield from relative_inner_product_scan(
-            detectors, num, motor1, start, stop, motor2, start / 2, stop / 2, per_step=per_step, md=_md
+            detectors,
+            num,
+            motor1,
+            start,
+            stop,
+            motor2,
+            start / 2,
+            stop / 2,
+            per_step=per_step,
+            md=_md,
+            progress_scope=progress_scope,
+            parent_progress_scope=parent_progress_scope,
+            progress_units=progress_units,
         )
     )
 
