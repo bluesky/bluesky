@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>bluesky.plans.scan_nd &#8212; bluesky 1.16.1.dev17+gb24e0537a documentation</title>
+    <title>bluesky.plans.scan_nd &#8212; bluesky 1.16.1.dev23+g8365110e2 documentation</title>
   
   
   
@@ -39,14 +39,14 @@
   <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
 <link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
 
-    <script src="../_static/documentation_options.js?v=8fa89212"></script>
+    <script src="../_static/documentation_options.js?v=9c851779"></script>
     <script src="../_static/doctools.js?v=888ff710"></script>
     <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'generated/bluesky.plans.scan_nd';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.17.1';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://blueskyproject.io/bluesky/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev17+gb24e0537a';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev23+g8365110e2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             false;
         </script>
@@ -57,7 +57,7 @@
     <link rel="prev" title="bluesky.plans.rel_grid_scan" href="bluesky.plans.rel_grid_scan.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.16.1.dev17+gb24e0537a" />
+  <meta name="docsearch:version" content="1.16.1.dev23+g8365110e2" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -625,6 +625,12 @@ for details.</p>
 <dt><a class="reference internal" href="bluesky.plans.grid_scan.html#bluesky.plans.grid_scan" title="bluesky.plans.grid_scan"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky.plans.grid_scan()</span></code></a></dt><dd></dd>
 </dl>
 </div>
+<p class="rubric">Notes</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">&quot;shape&quot;</span></code> metadata defaults to <code class="docutils literal notranslate"><span class="pre">(len(cycler),)</span></code>, i.e. the scan is
+treated as one-dimensional, because a cycler alone does not describe how
+its points are arranged. Plans that know the shape of the scan (such as
+<a class="reference internal" href="bluesky.plans.grid_scan.html#bluesky.plans.grid_scan" title="bluesky.plans.grid_scan"><code class="xref py py-func docutils literal notranslate"><span class="pre">bluesky.plans.grid_scan()</span></code></a>) override this by passing <code class="docutils literal notranslate"><span class="pre">&quot;shape&quot;</span></code> in
+<code class="docutils literal notranslate"><span class="pre">md</span></code>, as can users.</p>
 <p class="rubric">Examples</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">cycler</span><span class="w"> </span><span class="kn">import</span> <span class="n">cycler</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">cy</span> <span class="o">=</span> <span class="n">cycler</span><span class="p">(</span><span class="n">motor1</span><span class="p">,</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">])</span> <span class="o">*</span> <span class="n">cycler</span><span class="p">(</span><span class="n">motor2</span><span class="p">,</span> <span class="p">[</span><span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">])</span>
@@ -690,7 +696,7 @@ for details.</p>
 
   
   <div class="tocsection editthispage">
-    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev17+gb24e0537a/docs/generated/bluesky.plans.scan_nd.rst">
+    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev23+g8365110e2/docs/generated/bluesky.plans.scan_nd.rst">
       <i class="fa-solid fa-pencil"></i>
       
       

@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Multi-Run Plans &#8212; bluesky 1.16.1.dev17+gb24e0537a documentation</title>
+    <title>Multi-Run Plans &#8212; bluesky 1.16.1.dev23+g8365110e2 documentation</title>
   
   
   
@@ -39,14 +39,14 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
 
-    <script src="_static/documentation_options.js?v=8fa89212"></script>
+    <script src="_static/documentation_options.js?v=9c851779"></script>
     <script src="_static/doctools.js?v=888ff710"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'multi_run_plans';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.17.1';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://blueskyproject.io/bluesky/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev17+gb24e0537a';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev23+g8365110e2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             false;
         </script>
@@ -57,7 +57,7 @@
     <link rel="prev" title="Asynchronous Acquisition" href="async.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.16.1.dev17+gb24e0537a" />
+  <meta name="docsearch:version" content="1.16.1.dev23+g8365110e2" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -816,53 +816,53 @@ when the run opened.</p>
 <div class="highlight-ipython notranslate"><div class="highlight"><pre><span></span><span class="gp">In [1]: </span><span class="n">RE</span><span class="p">(</span><span class="n">plan_sequential_runs</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
 
 
-<span class="go">Transient Scan ID: 1     Time: 2026-11-25 16:55:34</span>
-<span class="go">Persistent Unique Scan ID: '3404feaf-e2c5-4643-8544-07c7bdbe288a'</span>
+<span class="go">Transient Scan ID: 1     Time: 2026-12-03 10:34:28</span>
+<span class="go">Persistent Unique Scan ID: '992b39f9-786a-4eb4-b3d2-9d1e0405bcd2'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |     motor1 |       det1 |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">|         1 | 16:55:34.2 |     -1.000 |      0.677 |</span>
-<span class="go">|         2 | 16:55:34.3 |     -0.778 |      1.491 |</span>
-<span class="go">|         3 | 16:55:34.4 |     -0.556 |      2.697 |</span>
-<span class="go">|         4 | 16:55:34.4 |     -0.333 |      4.004 |</span>
-<span class="go">|         5 | 16:55:34.5 |     -0.111 |      4.878 |</span>
-<span class="go">|         6 | 16:55:34.6 |      0.111 |      4.878 |</span>
-<span class="go">|         7 | 16:55:34.6 |      0.333 |      4.004 |</span>
-<span class="go">|         8 | 16:55:34.7 |      0.556 |      2.697 |</span>
-<span class="go">|         9 | 16:55:34.8 |      0.778 |      1.491 |</span>
-<span class="go">|        10 | 16:55:34.8 |      1.000 |      0.677 |</span>
+<span class="go">|         1 | 10:34:28.6 |     -1.000 |      0.677 |</span>
+<span class="go">|         2 | 10:34:28.6 |     -0.778 |      1.491 |</span>
+<span class="go">|         3 | 10:34:28.7 |     -0.556 |      2.697 |</span>
+<span class="go">|         4 | 10:34:28.7 |     -0.333 |      4.004 |</span>
+<span class="go">|         5 | 10:34:28.8 |     -0.111 |      4.878 |</span>
+<span class="go">|         6 | 10:34:28.8 |      0.111 |      4.878 |</span>
+<span class="go">|         7 | 10:34:28.8 |      0.333 |      4.004 |</span>
+<span class="go">|         8 | 10:34:28.9 |      0.556 |      2.697 |</span>
+<span class="go">|         9 | 10:34:28.9 |      0.778 |      1.491 |</span>
+<span class="go">|        10 | 10:34:28.9 |      1.000 |      0.677 |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">generator scan ['3404feaf'] (scan num: 1)</span>
+<span class="go">generator scan ['992b39f9'] (scan num: 1)</span>
 
 
 
 
 
-<span class="go">Transient Scan ID: 2     Time: 2026-11-25 16:55:35</span>
-<span class="go">Persistent Unique Scan ID: 'e4900468-b78e-4364-9bd4-7c4f94e1a69c'</span>
+<span class="go">Transient Scan ID: 2     Time: 2026-12-03 10:34:29</span>
+<span class="go">Persistent Unique Scan ID: 'd2138dd3-db21-4874-a876-aec301ce1347'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |     motor1 |       det1 |       det2 |</span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
-<span class="go">|         1 | 16:55:35.1 |      0.000 |      5.000 |      1.765 |</span>
-<span class="go">|         2 | 16:55:35.3 |      0.222 |      4.530 |      1.765 |</span>
-<span class="go">|         3 | 16:55:35.5 |      0.444 |      3.368 |      1.765 |</span>
-<span class="go">|         4 | 16:55:35.7 |      0.667 |      2.056 |      1.765 |</span>
-<span class="go">|         5 | 16:55:35.9 |      0.889 |      1.030 |      1.765 |</span>
-<span class="go">|         6 | 16:55:36.1 |      1.111 |      0.423 |      1.765 |</span>
-<span class="go">|         7 | 16:55:36.2 |      1.333 |      0.143 |      1.765 |</span>
-<span class="go">|         8 | 16:55:36.4 |      1.556 |      0.040 |      1.765 |</span>
-<span class="go">|         9 | 16:55:36.6 |      1.778 |      0.009 |      1.765 |</span>
-<span class="go">|        10 | 16:55:36.8 |      2.000 |      0.002 |      1.765 |</span>
+<span class="go">|         1 | 10:34:29.1 |      0.000 |      5.000 |      1.765 |</span>
+<span class="go">|         2 | 10:34:29.2 |      0.222 |      4.530 |      1.765 |</span>
+<span class="go">|         3 | 10:34:29.3 |      0.444 |      3.368 |      1.765 |</span>
+<span class="go">|         4 | 10:34:29.4 |      0.667 |      2.056 |      1.765 |</span>
+<span class="go">|         5 | 10:34:29.5 |      0.889 |      1.030 |      1.765 |</span>
+<span class="go">|         6 | 10:34:29.6 |      1.111 |      0.423 |      1.765 |</span>
+<span class="go">|         7 | 10:34:29.7 |      1.333 |      0.143 |      1.765 |</span>
+<span class="go">|         8 | 10:34:29.8 |      1.556 |      0.040 |      1.765 |</span>
+<span class="go">|         9 | 10:34:29.9 |      1.778 |      0.009 |      1.765 |</span>
+<span class="go">|        10 | 10:34:30.0 |      2.000 |      0.002 |      1.765 |</span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
-<span class="go">generator rel_scan ['e4900468'] (scan num: 2)</span>
+<span class="go">generator rel_scan ['d2138dd3'] (scan num: 2)</span>
 
 
 
 <span class="gh">Out[1]: </span>
-<span class="go">('3404feaf-e2c5-4643-8544-07c7bdbe288a',</span>
-<span class="go"> 'e4900468-b78e-4364-9bd4-7c4f94e1a69c')</span>
+<span class="go">('992b39f9-786a-4eb4-b3d2-9d1e0405bcd2',</span>
+<span class="go"> 'd2138dd3-db21-4874-a876-aec301ce1347')</span>
 </pre></div>
 </div>
 </section>
@@ -940,8 +940,8 @@ the table for the ‘outer’ run.</p>
 <div class="highlight-ipython notranslate"><div class="highlight"><pre><span></span><span class="gp">In [2]: </span><span class="n">RE</span><span class="p">(</span><span class="n">sim_plan_outer</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
 
 
-<span class="go">Transient Scan ID: 1     Time: 2026-11-25 16:55:37</span>
-<span class="go">Persistent Unique Scan ID: '942d7fa9-3eef-445f-bb79-9fa36fa8c2c3'</span>
+<span class="go">Transient Scan ID: 1     Time: 2026-12-03 10:34:30</span>
+<span class="go">Persistent Unique Scan ID: '1a0526c3-b057-439b-8fb5-29fc87594231'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |        det |      motor |</span>
@@ -953,8 +953,8 @@ the table for the ‘outer’ run.</p>
 <span class="go"> failed to format row </span>
 
 
-<span class="go">Transient Scan ID: 2     Time: 2026-11-25 16:55:38</span>
-<span class="go">Persistent Unique Scan ID: 'ba7e9f1c-8cce-4e27-b999-389fc48eb554'</span>
+<span class="go">Transient Scan ID: 2     Time: 2026-12-03 10:34:31</span>
+<span class="go">Persistent Unique Scan ID: 'f0e9f302-328c-4c43-a550-fa6e415e9964'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |     motor2 |       det2 |     motor1 |</span>
@@ -971,7 +971,7 @@ the table for the ‘outer’ run.</p>
 <span class="go"> failed to format row </span>
 <span class="go"> failed to format row </span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
-<span class="go">generator sim_plan_outer ['ba7e9f1c'] (scan num: 2)</span>
+<span class="go">generator sim_plan_outer ['f0e9f302'] (scan num: 2)</span>
 
 
 
@@ -981,13 +981,13 @@ the table for the ‘outer’ run.</p>
 <span class="go"> failed to format row </span>
 <span class="go"> failed to format row </span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">generator sim_plan_outer ['942d7fa9'] (scan num: 1)</span>
+<span class="go">generator sim_plan_outer ['1a0526c3'] (scan num: 1)</span>
 
 
 
 <span class="gh">Out[2]: </span>
-<span class="go">('942d7fa9-3eef-445f-bb79-9fa36fa8c2c3',</span>
-<span class="go"> 'ba7e9f1c-8cce-4e27-b999-389fc48eb554')</span>
+<span class="go">('1a0526c3-b057-439b-8fb5-29fc87594231',</span>
+<span class="go"> 'f0e9f302-328c-4c43-a550-fa6e415e9964')</span>
 </pre></div>
 </div>
 <p>The wrapper <cite>bpp.set_run_key_wrapper</cite> can be used instead of the decorator. For example
@@ -1094,7 +1094,7 @@ performs callback subscriptions.</p>
 <span class="go"> failed to format row </span>
 <span class="go"> failed to format row </span>
 <span class="go">+-----------+------------+------------+-----------------+------------+-----------------+------------+</span>
-<span class="go">generator sim_plan_outer ['4ea4000e'] (scan num: 2)</span>
+<span class="go">generator sim_plan_outer ['16c490f7'] (scan num: 2)</span>
 
 
 <span class="go"> failed to format row </span>
@@ -1103,12 +1103,12 @@ performs callback subscriptions.</p>
 <span class="go"> failed to format row </span>
 <span class="go"> failed to format row </span>
 <span class="go">+-----------+------------+------------+-----------------+------------+</span>
-<span class="go">generator sim_plan_outer ['33ba8b39'] (scan num: 1)</span>
+<span class="go">generator sim_plan_outer ['37c6ea6c'] (scan num: 1)</span>
 
 
 <span class="gh">Out[3]: </span>
-<span class="go">('33ba8b39-2f57-45a4-9306-5e3d15714250',</span>
-<span class="go"> '4ea4000e-c309-4986-bd9f-17529390c206')</span>
+<span class="go">('37c6ea6c-dfa7-4abd-8531-9659bf4178f9',</span>
+<span class="go"> '16c490f7-b181-472e-8f7e-f1506bf81974')</span>
 </pre></div>
 </div>
 <p>In some cases it may be necessary to implement a run that could be interrupted
@@ -1186,8 +1186,8 @@ before at each call.</p>
 <div class="highlight-ipython notranslate"><div class="highlight"><pre><span></span><span class="gp">In [4]: </span><span class="n">RE</span><span class="p">(</span><span class="n">sim_plan_recursive</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
 
 
-<span class="go">Transient Scan ID: 1     Time: 2026-11-25 16:55:47</span>
-<span class="go">Persistent Unique Scan ID: 'a640a9e0-db9b-45ea-8305-8a5bd1bab91d'</span>
+<span class="go">Transient Scan ID: 1     Time: 2026-12-03 10:34:36</span>
+<span class="go">Persistent Unique Scan ID: '584113e4-d995-42ab-ba98-110840747da4'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |     motor1 |       det1 |</span>
@@ -1196,55 +1196,55 @@ before at each call.</p>
 <span class="go"> failed to format row </span>
 
 
-<span class="go">Transient Scan ID: 2     Time: 2026-11-25 16:55:48</span>
-<span class="go">Persistent Unique Scan ID: 'e65b59c7-cc66-47e6-ad43-ebf6f5ace71f'</span>
+<span class="go">Transient Scan ID: 2     Time: 2026-12-03 10:34:36</span>
+<span class="go">Persistent Unique Scan ID: 'a143fb79-fbfb-409b-b02a-85054a6db7b5'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |     motor1 |       det1 |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">|         1 | 16:55:48.3 |      0.000 |      5.000 |</span>
-<span class="go">|         2 | 16:55:48.5 |      0.200 |      4.616 |</span>
-<span class="go">|         3 | 16:55:48.6 |      0.400 |      3.631 |</span>
+<span class="go">|         1 | 10:34:36.8 |      0.000 |      5.000 |</span>
+<span class="go">|         2 | 10:34:36.9 |      0.200 |      4.616 |</span>
+<span class="go">|         3 | 10:34:36.9 |      0.400 |      3.631 |</span>
 
 
-<span class="go">Transient Scan ID: 3     Time: 2026-11-25 16:55:48</span>
-<span class="go">Persistent Unique Scan ID: '7cf6a2e9-a40f-4652-9057-d9d800351d35'</span>
+<span class="go">Transient Scan ID: 3     Time: 2026-12-03 10:34:37</span>
+<span class="go">Persistent Unique Scan ID: '0d112bab-e619-431a-9803-7d728ce4e5bb'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |     motor1 |       det1 |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">|         1 | 16:55:48.9 |      0.000 |      5.000 |</span>
-<span class="go">|         2 | 16:55:49.1 |      0.200 |      4.616 |</span>
-<span class="go">|         3 | 16:55:49.3 |      0.400 |      3.631 |</span>
-<span class="go">|         4 | 16:55:49.5 |      0.600 |      2.434 |</span>
-<span class="go">|         5 | 16:55:49.7 |      0.800 |      1.390 |</span>
-<span class="go">|         6 | 16:55:49.9 |      1.000 |      0.677 |</span>
-<span class="go">|         7 | 16:55:50.1 |      1.200 |      0.281 |</span>
-<span class="go">|         8 | 16:55:50.3 |      1.400 |      0.099 |</span>
+<span class="go">|         1 | 10:34:37.1 |      0.000 |      5.000 |</span>
+<span class="go">|         2 | 10:34:37.2 |      0.200 |      4.616 |</span>
+<span class="go">|         3 | 10:34:37.3 |      0.400 |      3.631 |</span>
+<span class="go">|         4 | 10:34:37.4 |      0.600 |      2.434 |</span>
+<span class="go">|         5 | 10:34:37.5 |      0.800 |      1.390 |</span>
+<span class="go">|         6 | 10:34:37.6 |      1.000 |      0.677 |</span>
+<span class="go">|         7 | 10:34:37.7 |      1.200 |      0.281 |</span>
+<span class="go">|         8 | 10:34:37.8 |      1.400 |      0.099 |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">generator sim_plan_recursive ['7cf6a2e9'] (scan num: 3)</span>
+<span class="go">generator sim_plan_recursive ['0d112bab'] (scan num: 3)</span>
 
 
 
-<span class="go">|         4 | 16:55:50.8 |      0.600 |      2.434 |</span>
-<span class="go">|         5 | 16:55:51.0 |      0.800 |      1.390 |</span>
-<span class="go">|         6 | 16:55:51.2 |      1.000 |      0.677 |</span>
+<span class="go">|         4 | 10:34:38.1 |      0.600 |      2.434 |</span>
+<span class="go">|         5 | 10:34:38.1 |      0.800 |      1.390 |</span>
+<span class="go">|         6 | 10:34:38.2 |      1.000 |      0.677 |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">generator sim_plan_recursive ['e65b59c7'] (scan num: 2)</span>
+<span class="go">generator sim_plan_recursive ['a143fb79'] (scan num: 2)</span>
 
 
 
 <span class="go"> failed to format row </span>
 <span class="go"> failed to format row </span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">generator sim_plan_recursive ['a640a9e0'] (scan num: 1)</span>
+<span class="go">generator sim_plan_recursive ['584113e4'] (scan num: 1)</span>
 
 
 
 <span class="gh">Out[4]: </span>
-<span class="go">('a640a9e0-db9b-45ea-8305-8a5bd1bab91d',</span>
-<span class="go"> 'e65b59c7-cc66-47e6-ad43-ebf6f5ace71f',</span>
-<span class="go"> '7cf6a2e9-a40f-4652-9057-d9d800351d35')</span>
+<span class="go">('584113e4-d995-42ab-ba98-110840747da4',</span>
+<span class="go"> 'a143fb79-fbfb-409b-b02a-85054a6db7b5',</span>
+<span class="go"> '0d112bab-e619-431a-9803-7d728ce4e5bb')</span>
 </pre></div>
 </div>
 <p>The identical result can be achieved by using <cite>bpp.set_run_key_wrapper()</cite>:</p>
@@ -1340,7 +1340,7 @@ before at each call.</p>
 
   
   <div class="tocsection editthispage">
-    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev17+gb24e0537a/docs/multi_run_plans.rst">
+    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev23+g8365110e2/docs/multi_run_plans.rst">
       <i class="fa-solid fa-pencil"></i>
       
       

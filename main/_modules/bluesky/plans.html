@@ -7,7 +7,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>bluesky.plans &#8212; bluesky 1.16.1.dev17+gb24e0537a documentation</title>
+    <title>bluesky.plans &#8212; bluesky 1.16.1.dev23+g8365110e2 documentation</title>
   
   
   
@@ -38,7 +38,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
 
-    <script src="../../_static/documentation_options.js?v=8fa89212"></script>
+    <script src="../../_static/documentation_options.js?v=9c851779"></script>
     <script src="../../_static/doctools.js?v=888ff710"></script>
     <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
     <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
@@ -403,7 +403,7 @@ window.runMermaid = runMermaid;</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.17.1';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://blueskyproject.io/bluesky/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev17+gb24e0537a';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev23+g8365110e2';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             false;
         </script>
@@ -412,7 +412,7 @@ window.runMermaid = runMermaid;</script>
     <link rel="search" title="Search" href="../../search.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.16.1.dev17+gb24e0537a" />
+  <meta name="docsearch:version" content="1.16.1.dev23+g8365110e2" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -1027,6 +1027,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"detectors"</span><span class="p">:</span> <span class="p">[</span><span class="n">det</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">det</span> <span class="ow">in</span> <span class="n">detectors</span><span class="p">],</span>
         <span class="s2">"num_points"</span><span class="p">:</span> <span class="n">num</span><span class="p">,</span>
         <span class="s2">"num_intervals"</span><span class="p">:</span> <span class="n">num_intervals</span><span class="p">,</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">num</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">num</span><span class="p">,),</span>
         <span class="s2">"plan_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"detectors"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)),</span> <span class="s2">"num"</span><span class="p">:</span> <span class="n">num</span><span class="p">,</span> <span class="s2">"delay"</span><span class="p">:</span> <span class="n">delay</span><span class="p">},</span>
         <span class="s2">"plan_name"</span><span class="p">:</span> <span class="s2">"count"</span><span class="p">,</span>
         <span class="s2">"hints"</span><span class="p">:</span> <span class="p">{},</span>
@@ -1139,6 +1140,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"motors"</span><span class="p">:</span> <span class="n">motor_names</span><span class="p">,</span>
         <span class="s2">"num_points"</span><span class="p">:</span> <span class="n">length</span><span class="p">,</span>
         <span class="s2">"num_intervals"</span><span class="p">:</span> <span class="n">num_intervals</span><span class="p">,</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="p">(</span><span class="n">length</span><span class="p">,),</span>
         <span class="s2">"plan_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"detectors"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)),</span> <span class="s2">"args"</span><span class="p">:</span> <span class="n">md_args</span><span class="p">,</span> <span class="s2">"per_step"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">per_step</span><span class="p">)},</span>
         <span class="s2">"plan_name"</span><span class="p">:</span> <span class="s2">"list_scan"</span><span class="p">,</span>
         <span class="s2">"plan_pattern"</span><span class="p">:</span> <span class="s2">"inner_list_product"</span><span class="p">,</span>
@@ -1272,12 +1274,14 @@ window.runMermaid = runMermaid;</script>
     <span class="n">md_args</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">motor_names</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">motors</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">shape</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">motor</span><span class="p">,</span> <span class="n">pos_list</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">partition</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">args</span><span class="p">)):</span>  <span class="c1"># noqa: B007</span>
         <span class="n">md_args</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="nb">repr</span><span class="p">(</span><span class="n">motor</span><span class="p">),</span> <span class="n">pos_list</span><span class="p">])</span>
         <span class="n">motor_names</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">motor</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
         <span class="n">motors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">motor</span><span class="p">)</span>
+        <span class="n">shape</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">pos_list</span><span class="p">))</span>
     <span class="n">_md</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"shape"</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">pos_list</span><span class="p">)</span> <span class="k">for</span> <span class="n">motor</span><span class="p">,</span> <span class="n">pos_list</span> <span class="ow">in</span> <span class="n">partition</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">args</span><span class="p">)),</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">shape</span><span class="p">),</span>
         <span class="s2">"extents"</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">([</span><span class="nb">min</span><span class="p">(</span><span class="n">pos_list</span><span class="p">),</span> <span class="nb">max</span><span class="p">(</span><span class="n">pos_list</span><span class="p">)]</span> <span class="k">for</span> <span class="n">motor</span><span class="p">,</span> <span class="n">pos_list</span> <span class="ow">in</span> <span class="n">partition</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">args</span><span class="p">)),</span>
         <span class="s2">"snake_axes"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">snake_axes</span><span class="p">),</span>
         <span class="s2">"plan_args"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"detectors"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)),</span> <span class="s2">"args"</span><span class="p">:</span> <span class="n">md_args</span><span class="p">,</span> <span class="s2">"per_step"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">per_step</span><span class="p">)},</span>
@@ -1406,6 +1410,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"motors"</span><span class="p">:</span> <span class="p">[</span><span class="n">motor</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
         <span class="s2">"num_points"</span><span class="p">:</span> <span class="n">num</span><span class="p">,</span>
         <span class="s2">"num_intervals"</span><span class="p">:</span> <span class="n">num</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="p">(</span><span class="n">num</span><span class="p">,),</span>
         <span class="s2">"plan_args"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"detectors"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)),</span>
             <span class="s2">"num"</span><span class="p">:</span> <span class="n">num</span><span class="p">,</span>
@@ -1532,6 +1537,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"motors"</span><span class="p">:</span> <span class="p">[</span><span class="n">motor</span><span class="o">.</span><span class="n">name</span><span class="p">],</span>
         <span class="s2">"num_points"</span><span class="p">:</span> <span class="n">num</span><span class="p">,</span>
         <span class="s2">"num_intervals"</span><span class="p">:</span> <span class="n">num</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="p">(</span><span class="n">num</span><span class="p">,),</span>
         <span class="s2">"plan_args"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"detectors"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)),</span>
             <span class="s2">"num"</span><span class="p">:</span> <span class="n">num</span><span class="p">,</span>
@@ -2024,6 +2030,14 @@ window.runMermaid = runMermaid;</script>
 <span class="sd">    :func:`bluesky.plans.inner_product_scan`</span>
 <span class="sd">    :func:`bluesky.plans.grid_scan`</span>
 
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    The ``"shape"`` metadata defaults to ``(len(cycler),)``, i.e. the scan is</span>
+<span class="sd">    treated as one-dimensional, because a cycler alone does not describe how</span>
+<span class="sd">    its points are arranged. Plans that know the shape of the scan (such as</span>
+<span class="sd">    :func:`bluesky.plans.grid_scan`) override this by passing ``"shape"`` in</span>
+<span class="sd">    ``md``, as can users.</span>
+
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
 <span class="sd">    &gt;&gt;&gt; from cycler import cycler</span>
@@ -2036,6 +2050,7 @@ window.runMermaid = runMermaid;</script>
         <span class="s2">"motors"</span><span class="p">:</span> <span class="p">[</span><span class="n">motor</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">motor</span> <span class="ow">in</span> <span class="n">cycler</span><span class="o">.</span><span class="n">keys</span><span class="p">],</span>
         <span class="s2">"num_points"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">cycler</span><span class="p">),</span>
         <span class="s2">"num_intervals"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">cycler</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">cycler</span><span class="p">),),</span>
         <span class="s2">"plan_args"</span><span class="p">:</span> <span class="p">{</span>
             <span class="s2">"detectors"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">repr</span><span class="p">,</span> <span class="n">detectors</span><span class="p">)),</span>
             <span class="s2">"cycler"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">cycler</span><span class="p">),</span>
@@ -2233,6 +2248,7 @@ window.runMermaid = runMermaid;</script>
             <span class="s2">"args"</span><span class="p">:</span> <span class="n">md_args</span><span class="p">,</span>
             <span class="s2">"per_step"</span><span class="p">:</span> <span class="nb">repr</span><span class="p">(</span><span class="n">per_step</span><span class="p">),</span>
         <span class="p">},</span>
+        <span class="s2">"shape"</span><span class="p">:</span> <span class="p">(</span><span class="n">num</span><span class="p">,),</span>
         <span class="s2">"plan_name"</span><span class="p">:</span> <span class="s2">"scan"</span><span class="p">,</span>
         <span class="s2">"plan_pattern"</span><span class="p">:</span> <span class="s2">"inner_product"</span><span class="p">,</span>
         <span class="s2">"plan_pattern_module"</span><span class="p">:</span> <span class="n">plan_patterns</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
