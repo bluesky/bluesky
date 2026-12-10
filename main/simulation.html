@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Simulation and Error Checking &#8212; bluesky 1.16.1.dev23+g8365110e2 documentation</title>
+    <title>Simulation and Error Checking &#8212; bluesky 1.16.1.dev25+g173e53387 documentation</title>
   
   
   
@@ -39,14 +39,14 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
 
-    <script src="_static/documentation_options.js?v=9c851779"></script>
+    <script src="_static/documentation_options.js?v=f99f3454"></script>
     <script src="_static/doctools.js?v=888ff710"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'simulation';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.17.1';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://blueskyproject.io/bluesky/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev23+g8365110e2';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev25+g173e53387';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             false;
         </script>
@@ -57,7 +57,7 @@
     <link rel="prev" title="bluesky.suspenders.SuspendWhenChanged" href="generated/bluesky.suspenders.SuspendWhenChanged.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.16.1.dev23+g8365110e2" />
+  <meta name="docsearch:version" content="1.16.1.dev25+g173e53387" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -651,39 +651,39 @@ have adaptive logic because their contents are determined dynamically during
 plan executation.</p>
 <div class="highlight-ipython notranslate"><div class="highlight"><pre><span></span><span class="gp">In [5]: </span><span class="nb">list</span><span class="p">(</span><span class="n">scan</span><span class="p">([</span><span class="n">det</span><span class="p">],</span> <span class="n">motor</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span> <span class="p">,</span><span class="mi">3</span><span class="p">))</span>
 <span class="gh">Out[5]: </span>
-<span class="go">[Msg('stage', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': '1397709b-f377-47bc-b02a-ddab5ea3e510'}, run=None),</span>
-<span class="go"> Msg('stage', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': '1397709b-f377-47bc-b02a-ddab5ea3e510'}, run=None),</span>
+<span class="go">[Msg('stage', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': 'a53aebd9-33e7-4868-8d44-92abbdb0ca44'}, run=None),</span>
+<span class="go"> Msg('stage', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': 'a53aebd9-33e7-4868-8d44-92abbdb0ca44'}, run=None),</span>
 <span class="go"> Msg('open_run', obj=None, args=(), kwargs={'detectors': ['det'], 'motors': ('motor',), 'num_points': 3, 'num_intervals': 2, 'shape': (3,), 'plan_args': {'detectors': ["SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier'])"], 'num': 3, 'args': ["SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration'])", 1, 3], 'per_step': 'None'}, 'plan_name': 'scan', 'hints': {'dimensions': [(['motor'], 'primary')]}, 'plan_pattern': 'inner_product', 'plan_pattern_module': 'bluesky.plan_patterns', 'plan_pattern_args': {'num': 3, 'args': ["SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration'])", 1, 3]}}, run=None),</span>
 <span class="go"> Msg('checkpoint', obj=None, args=(), kwargs={}, run=None),</span>
-<span class="go"> Msg('set', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(np.float64(1.0),), kwargs={'group': 'set-7d3bc4'}, run=None),</span>
-<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'set-7d3bc4'}, run=None),</span>
-<span class="go"> Msg('trigger', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': 'trigger-b72906'}, run=None),</span>
-<span class="go"> Msg('trigger', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': 'trigger-b72906'}, run=None),</span>
-<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'trigger-b72906', 'error_on_timeout': True, 'timeout': None, 'watch': ()}, run=None),</span>
+<span class="go"> Msg('set', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(np.float64(1.0),), kwargs={'group': 'set-41c740'}, run=None),</span>
+<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'set-41c740'}, run=None),</span>
+<span class="go"> Msg('trigger', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': 'trigger-f7a73c'}, run=None),</span>
+<span class="go"> Msg('trigger', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': 'trigger-f7a73c'}, run=None),</span>
+<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'trigger-f7a73c', 'error_on_timeout': True, 'timeout': None, 'watch': ()}, run=None),</span>
 <span class="go"> Msg('create', obj=None, args=(), kwargs={'name': 'primary'}, run=None),</span>
 <span class="go"> Msg('read', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']),), kwargs={}, run=None),</span>
 <span class="go"> Msg('save', obj=None, args=(), kwargs={}, run=None),</span>
 <span class="go"> Msg('checkpoint', obj=None, args=(), kwargs={}, run=None),</span>
-<span class="go"> Msg('set', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(np.float64(2.0),), kwargs={'group': 'set-f906f3'}, run=None),</span>
-<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'set-f906f3'}, run=None),</span>
-<span class="go"> Msg('trigger', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': 'trigger-9edd97'}, run=None),</span>
-<span class="go"> Msg('trigger', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': 'trigger-9edd97'}, run=None),</span>
-<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'trigger-9edd97', 'error_on_timeout': True, 'timeout': None, 'watch': ()}, run=None),</span>
+<span class="go"> Msg('set', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(np.float64(2.0),), kwargs={'group': 'set-079cd1'}, run=None),</span>
+<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'set-079cd1'}, run=None),</span>
+<span class="go"> Msg('trigger', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': 'trigger-2d43e6'}, run=None),</span>
+<span class="go"> Msg('trigger', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': 'trigger-2d43e6'}, run=None),</span>
+<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'trigger-2d43e6', 'error_on_timeout': True, 'timeout': None, 'watch': ()}, run=None),</span>
 <span class="go"> Msg('create', obj=None, args=(), kwargs={'name': 'primary'}, run=None),</span>
 <span class="go"> Msg('read', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']),), kwargs={}, run=None),</span>
 <span class="go"> Msg('save', obj=None, args=(), kwargs={}, run=None),</span>
 <span class="go"> Msg('checkpoint', obj=None, args=(), kwargs={}, run=None),</span>
-<span class="go"> Msg('set', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(np.float64(3.0),), kwargs={'group': 'set-bdf4b8'}, run=None),</span>
-<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'set-bdf4b8'}, run=None),</span>
-<span class="go"> Msg('trigger', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': 'trigger-9d864a'}, run=None),</span>
-<span class="go"> Msg('trigger', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': 'trigger-9d864a'}, run=None),</span>
-<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'trigger-9d864a', 'error_on_timeout': True, 'timeout': None, 'watch': ()}, run=None),</span>
+<span class="go"> Msg('set', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(np.float64(3.0),), kwargs={'group': 'set-78b72f'}, run=None),</span>
+<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'set-78b72f'}, run=None),</span>
+<span class="go"> Msg('trigger', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': 'trigger-369294'}, run=None),</span>
+<span class="go"> Msg('trigger', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': 'trigger-369294'}, run=None),</span>
+<span class="go"> Msg('wait', obj=None, args=(), kwargs={'group': 'trigger-369294', 'error_on_timeout': True, 'timeout': None, 'watch': ()}, run=None),</span>
 <span class="go"> Msg('create', obj=None, args=(), kwargs={'name': 'primary'}, run=None),</span>
 <span class="go"> Msg('read', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']),), kwargs={}, run=None),</span>
 <span class="go"> Msg('save', obj=None, args=(), kwargs={}, run=None),</span>
 <span class="go"> Msg('close_run', obj=None, args=(), kwargs={'exit_status': None, 'reason': None}, run=None),</span>
-<span class="go"> Msg('unstage', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': '396d7421-efd8-4959-94f7-8562a22f7b27'}, run=None),</span>
-<span class="go"> Msg('unstage', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': '396d7421-efd8-4959-94f7-8562a22f7b27'}, run=None)]</span>
+<span class="go"> Msg('unstage', obj=SynAxis(prefix='', name='motor', read_attrs=['readback', 'setpoint'], configuration_attrs=['velocity', 'acceleration']), args=(), kwargs={'group': '5da4581c-86ed-4c2c-a9b3-09eeb9beb4d0'}, run=None),</span>
+<span class="go"> Msg('unstage', obj=SynGauss(prefix='', name='det', read_attrs=['val'], configuration_attrs=['Imax', 'center', 'sigma', 'noise', 'noise_multiplier']), args=(), kwargs={'group': '5da4581c-86ed-4c2c-a9b3-09eeb9beb4d0'}, run=None)]</span>
 </pre></div>
 </div>
 </section>
@@ -823,7 +823,7 @@ have done.</p>
 
   
   <div class="tocsection editthispage">
-    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev23+g8365110e2/docs/simulation.rst">
+    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev25+g173e53387/docs/simulation.rst">
       <i class="fa-solid fa-pencil"></i>
       
       
