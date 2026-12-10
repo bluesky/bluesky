@@ -2980,7 +2980,7 @@ def call_in_bluesky_event_loop(
         if iscoroutine(coro):
             coro.close()
         raise RuntimeError("Bluesky event loop not running")
-    fut: Future = asyncio.run_coroutine_threadsafe(
+    fut: concurrent.futures.Future = asyncio.run_coroutine_threadsafe(
         coro,  # type: ignore
         loop=loop,
     )
