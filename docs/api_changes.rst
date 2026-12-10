@@ -8,6 +8,10 @@ Unreleased
 Added
 -----
 
+- ``bluesky.run_engine.call_in_bluesky_event_loop`` takes an optional
+  ``run_engine`` keyword argument to run the coroutine on that RunEngine's
+  event loop instead of the global bluesky event loop (the loop of the most
+  recently created RunEngine).
 - Suspenders accept signals implementing ``bluesky.protocols.Subscribable``,
   such as ophyd-async signals, as well as ophyd ones.  ``install`` picks the
   subscription style from the signal.  For a ``Subscribable`` it subscribes,
@@ -51,6 +55,9 @@ Fixed
   caller's local variables alive after the coroutine raises.  Previously a
   reference cycle through the exception's traceback meant they were only
   freed by Python's cycle collector, possibly later and on another thread.
+  ``RunEngine.request_pause``, ``RunEngine.resume`` and installing or removing
+  a suspender on a ``Subscribable`` signal had the same problem and now go
+  through ``call_in_bluesky_event_loop``.
 - A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
   ``f`` or ``self`` through to the plan function instead of raising
   ``TypeError``.

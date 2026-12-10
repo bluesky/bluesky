@@ -2,12 +2,12 @@ import asyncio
 import operator
 import threading
 from abc import ABCMeta, abstractmethod
-from concurrent.futures import Future
 from datetime import datetime, timedelta
 from functools import partial
 from warnings import warn
 
 from bluesky.protocols import Subscribable
+from bluesky.run_engine import call_in_bluesky_event_loop
 
 # How long install() and remove() wait for the RunEngine's event loop to
 # subscribe to a Subscribable signal, or unsubscribe from it, before giving up.
@@ -111,16 +111,10 @@ class SuspenderBase(metaclass=ABCMeta):
             func()
             return
 
-        future: Future = Future()
+        async def call():
+            func()
 
-        def call():
-            try:
-                future.set_result(func())
-            except BaseException as exc:
-                future.set_exception(exc)
-
-        RE._loop.call_soon_threadsafe(call)
-        future.result(timeout=SUBSCRIPTION_TIMEOUT)
+        call_in_bluesky_event_loop(call(), timeout=SUBSCRIPTION_TIMEOUT, run_engine=RE)
 
     def remove(self):
         """Disable the suspender
