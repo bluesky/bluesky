@@ -47,6 +47,10 @@ Removed
 Fixed
 -----
 
+- ``bluesky.run_engine.call_in_bluesky_event_loop`` no longer keeps the
+  caller's local variables alive after the coroutine raises.  Previously a
+  reference cycle through the exception's traceback meant they were only
+  freed by Python's cycle collector, possibly later and on another thread.
 - A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
   ``f`` or ``self`` through to the plan function instead of raising
   ``TypeError``.
