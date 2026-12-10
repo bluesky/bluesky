@@ -280,7 +280,7 @@ class RunBundler:
         for obj, dks in objs_dks.items():
             maybe_update_hints(hints, obj)
             obj_hints = hints.get(obj.name)
-            if obj_hints and "fields" in obj_hints:
+            if obj_hints is not None and "fields" in obj_hints:
                 dropped = [f for f in obj_hints["fields"] if f not in dks]
                 if dropped:
                     doc_logger.warning(
