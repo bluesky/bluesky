@@ -1,4 +1,6 @@
 import asyncio
+import gc
+import weakref
 
 import pytest
 
@@ -28,6 +30,33 @@ def test_call_in_bluesky_event_loop(RE):
 
     call_in_bluesky_event_loop(check())
     assert event_loop == RE._loop
+
+
+def test_call_in_bluesky_event_loop_exception_frees_caller_locals(RE):
+    class Thing:
+        pass
+
+    async def fails():
+        raise ValueError("boom")
+
+    def call_and_catch():
+        thing = Thing()
+        try:
+            call_in_bluesky_event_loop(fails())
+        except ValueError:
+            pass
+        return weakref.ref(thing)
+
+    # With the cycle collector off, only reference counting can free ``thing``,
+    # so a future -> exception -> traceback -> frame cycle would keep it alive.
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        ref = call_and_catch()
+        assert ref() is None
+    finally:
+        if gc_was_enabled:
+            gc.enable()
 
 
 def test_autoawait_in_bluesky_event_loop(RE, request):
