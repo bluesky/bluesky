@@ -1,7 +1,7 @@
 import asyncio
 import operator
 import threading
-from abc import ABCMeta, abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterable
 from concurrent.futures import Future
 from datetime import datetime, timedelta
@@ -54,7 +54,7 @@ SuspenderSignal: TypeAlias = Subscribable[T] | _OphydSubscribable[T]
 SuspenderPlan: TypeAlias = Iterable[Msg] | Callable[[], Iterable[Msg]] | None
 
 
-class SuspenderBase(Generic[T], metaclass=ABCMeta):
+class SuspenderBase(ABC, Generic[T]):
     """An ABC to manage the callbacks between asyincio and pyepics.
 
 
@@ -443,7 +443,7 @@ class _Threshold(SuspenderBase[_NumT]):
 
     @property
     @abstractmethod
-    def _op(self) -> Callable[[Any, Any], bool]:
+    def _op(self) -> Callable[[float, float], bool]:
         pass
 
     @abstractmethod
@@ -491,7 +491,7 @@ class SuspendFloor(_Threshold[_NumT]):
             )
 
     @property
-    def _op(self) -> Callable[[Any, Any], bool]:
+    def _op(self) -> Callable[[float, float], bool]:
         return operator.lt
 
     def _get_justification(self) -> str:
@@ -546,7 +546,7 @@ class SuspendCeil(_Threshold[_NumT]):
             )
 
     @property
-    def _op(self) -> Callable[[Any, Any], bool]:
+    def _op(self) -> Callable[[float, float], bool]:
         return operator.gt
 
     def _get_justification(self) -> str:
