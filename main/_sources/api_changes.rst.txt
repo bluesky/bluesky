@@ -23,6 +23,9 @@ Fixed
   caller's local variables alive after the coroutine raises.  Previously a
   reference cycle through the exception's traceback meant they were only
   freed by Python's cycle collector, possibly later and on another thread.
+  ``RunEngine.request_pause``, ``RunEngine.resume`` and installing or removing
+  a suspender on a ``Subscribable`` signal had the same problem and are fixed
+  the same way.
 - A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
   ``f`` or ``self`` through to the plan function instead of raising
   ``TypeError``.

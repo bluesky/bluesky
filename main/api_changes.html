@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Release History &#8212; bluesky 1.16.1.dev37+g483ef6174 documentation</title>
+    <title>Release History &#8212; bluesky 1.16.1.dev41+gc72afe9d1 documentation</title>
   
   
   
@@ -39,14 +39,14 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
 
-    <script src="_static/documentation_options.js?v=f9f9f385"></script>
+    <script src="_static/documentation_options.js?v=7ff2e3a2"></script>
     <script src="_static/doctools.js?v=888ff710"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'api_changes';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.17.1';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://blueskyproject.io/bluesky/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev37+g483ef6174';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev41+gc72afe9d1';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             false;
         </script>
@@ -57,7 +57,7 @@
     <link rel="prev" title="The RunEngine run loop" href="run_engine.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.16.1.dev37+g483ef6174" />
+  <meta name="docsearch:version" content="1.16.1.dev41+gc72afe9d1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -600,7 +600,10 @@ descriptor whose hints named data that was never recorded.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">bluesky.run_engine.call_in_bluesky_event_loop</span></code> no longer keeps the
 caller’s local variables alive after the coroutine raises.  Previously a
 reference cycle through the exception’s traceback meant they were only
-freed by Python’s cycle collector, possibly later and on another thread.</p></li>
+freed by Python’s cycle collector, possibly later and on another thread.
+<code class="docutils literal notranslate"><span class="pre">RunEngine.request_pause</span></code>, <code class="docutils literal notranslate"><span class="pre">RunEngine.resume</span></code> and installing or removing
+a suspender on a <code class="docutils literal notranslate"><span class="pre">Subscribable</span></code> signal had the same problem and are fixed
+the same way.</p></li>
 <li><p>A plan decorated with <code class="docutils literal notranslate"><span class="pre">bluesky.utils.plan</span></code> passes keyword arguments named
 <code class="docutils literal notranslate"><span class="pre">f</span></code> or <code class="docutils literal notranslate"><span class="pre">self</span></code> through to the plan function instead of raising
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p></li>
@@ -3106,7 +3109,7 @@ not have any effect on user code.</p>
 
   
   <div class="tocsection editthispage">
-    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev37+g483ef6174/docs/api_changes.rst">
+    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev41+gc72afe9d1/docs/api_changes.rst">
       <i class="fa-solid fa-pencil"></i>
       
       
