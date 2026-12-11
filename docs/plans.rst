@@ -527,6 +527,8 @@ Plans that control the RunEngine:
     wait_for
     call_in_thread
     null
+    declare_progress
+    update_progress
 
 Combinations of the above that are often convenient:
 
@@ -662,6 +664,8 @@ a generator instance. The corresponding functions named
     lazily_stage_wrapper
     monitor_during_decorator
     monitor_during_wrapper
+    nest_progress_decorator
+    nest_progress_wrapper
     relative_set_decorator
     relative_set_wrapper
     reset_positions_decorator
@@ -767,6 +771,164 @@ For multi-dimensional plans, the default inner loop is:
 
 Likewise, a custom function with the same signature may be passed into the
 ``per_step`` argument of any of the multi-dimensional plans.
+
+.. _plan_progress:
+
+Reporting Plan Progress
+=======================
+
+Plans can report how far through their work they are, for display by a progress
+bar attached to the RunEngine's ``progress_hook`` (see :doc:`progress-bar` for
+the setup).
+
+Pre-assembled plans
+-------------------
+
+The pre-assembled plans listed below accept these optional arguments:
+
+* ``progress_scope``: a name for the plan's progress indicator. No progress is
+  reported if it is not given.
+* ``parent_progress_scope``: the name of an existing progress indicator to nest
+  this one under.
+* ``progress_units``: the unit label shown in the progress display. The default
+  is ``"step"``, or ``"count"`` for ``count``.
+
+``grid_scan``, ``rel_grid_scan``, ``list_grid_scan`` and ``rel_list_grid_scan``
+also accept ``per_dim_progress=True``, which
+adds an indicator for each motor, named ``"<progress_scope>/<motor name>"``,
+under the overall one. ``scan_nd`` accepts the same per-dimension progress
+through ``progress_dims``: a list of ``(name, num)`` pairs listed slowest
+dimension first, whose ``num`` values multiply to the number of points in the
+trajectory.
+
+.. list-table:: Pre-assembled plans that report progress
+   :header-rows: 1
+
+   * - Plan
+     - Per-dimension progress
+   * - :func:`~bluesky.plans.count`
+     - 
+   * - :func:`~bluesky.plans.scan`
+     - 
+   * - :func:`~bluesky.plans.rel_scan`
+     - 
+   * - :func:`~bluesky.plans.list_scan`
+     - 
+   * - :func:`~bluesky.plans.rel_list_scan`
+     - 
+   * - :func:`~bluesky.plans.log_scan`
+     - 
+   * - :func:`~bluesky.plans.rel_log_scan`
+     - 
+   * - :func:`~bluesky.plans.grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.rel_grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.list_grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.rel_list_grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.scan_nd`
+     - ``progress_dims``
+   * - :func:`~bluesky.plans.inner_product_scan`
+     - 
+   * - :func:`~bluesky.plans.relative_inner_product_scan`
+     - 
+   * - :func:`~bluesky.plans.x2x_scan`
+     - 
+   * - :func:`~bluesky.plans.adaptive_scan`
+     - 
+   * - :func:`~bluesky.plans.rel_adaptive_scan`
+     - 
+   * - :func:`~bluesky.plans.tune_centroid`
+     - 
+   * - :func:`~bluesky.plans.spiral`
+     - 
+   * - :func:`~bluesky.plans.rel_spiral`
+     - 
+   * - :func:`~bluesky.plans.spiral_fermat`
+     - 
+   * - :func:`~bluesky.plans.rel_spiral_fermat`
+     - 
+   * - :func:`~bluesky.plans.spiral_square`
+     - 
+   * - :func:`~bluesky.plans.rel_spiral_square`
+     - 
+
+The other pre-assembled plans (``tweak``, ``ramp_plan`` and ``fly``) do not
+report progress.
+
+.. code-block:: python
+
+    from bluesky.plans import grid_scan, scan
+
+    RE(scan([det], motor, -1, 1, 11, progress_scope="scan"))
+
+    RE(grid_scan([det], motor1, -1, 1, 5, motor2, -1, 1, 5,
+                 progress_scope="grid", progress_units="point",
+                 per_dim_progress=True))
+
+Custom plans
+------------
+
+Custom plans declare their own progress indicator with
+:func:`~bluesky.plan_stubs.declare_progress`, update it with
+:func:`~bluesky.plan_stubs.update_progress`, and finish it with ``done=True``.
+``current``, ``initial`` and ``target`` must all have the same type: numbers,
+strings, tuples, lists or numpy arrays. Alternatively, pass ``fraction`` as a
+value between 0 and 1. If ``initial`` and ``target`` are numeric (given in the
+update or to ``declare_progress``), the fraction is converted to a ``current``
+position between them, so the display stays in the plan's units; otherwise it is
+shown as a 0-1 bar.
+
+``declare_progress`` optionally accepts ``initial``, ``target``, ``unit`` and
+``precision``. Any later ``update_progress`` that does not set one of these uses
+the declared value, so updates only need to pass ``current``. If ``initial`` is
+given, the indicator starts at ``current=initial`` straight away, without a
+separate update. Passing one of these values to ``update_progress`` replaces it
+from then on, for example if the target changes part way through a plan:
+
+.. code-block:: python
+
+    yield from declare_progress("scan", initial=0, target=10, unit="step")
+    yield from update_progress("scan", current=5)               # 5/10 step
+    yield from update_progress("scan", current=6, target=20)    # 6/20 step
+    yield from update_progress("scan", current=7)               # 7/20 step
+
+An indicator must be declared before it is updated, and a parent must be
+declared before its children. Any indicators a plan leaves open are finished
+automatically when it ends.
+
+Pass an indicator's name as ``parent_progress_scope`` to nest a pre-assembled
+plan's progress beneath it. This plan scans each of several samples and shows
+both its overall progress and the progress of the current scan:
+
+.. code-block:: python
+
+    from bluesky.plan_stubs import declare_progress, mv, update_progress
+    from bluesky.plans import scan
+
+    def scan_samples(detectors, motor, sample_stage, positions):
+        yield from declare_progress("samples", initial=0, target=len(positions),
+                                    unit="sample")
+        for i, position in enumerate(positions):
+            yield from mv(sample_stage, position)
+            yield from scan(detectors, motor, -1, 1, 11,
+                            progress_scope=f"sample {i + 1}",
+                            parent_progress_scope="samples")
+            yield from update_progress("samples", current=i + 1)
+        yield from update_progress("samples", done=True)
+
+    RE(scan_samples([det], motor, sample_stage, [0, 10, 20]))
+
+Pausing and resuming
+--------------------
+
+Progress indicators stay open while the RunEngine is paused or suspended. When it
+resumes and replays the plan from the last checkpoint, ``declare_progress`` is not
+replayed. Replayed ``update_progress`` messages are applied to the indicator they
+originally updated, so its progress moves back to the replayed point and then
+continues. Updates to an indicator that has since finished are ignored.
 
 Asynchronous Plans: "Fly Scans" and "Monitoring"
 ================================================

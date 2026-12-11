@@ -7,8 +7,9 @@ import uuid
 import warnings
 from collections.abc import Awaitable, Callable, Hashable, Iterable, Mapping, Sequence
 from functools import reduce
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 
+import numpy.typing as npt
 from cycler import cycler
 
 from bluesky.env_vars import BLUESKY_FORCE_READ_ALL_ONE_MSG_PER_DEVICE
@@ -52,6 +53,7 @@ from .utils import (
     CustomPlanMetadata,
     Msg,
     MsgGenerator,
+    PlanProgress,
     ScalarOrIterableFloat,
     all_safe_rewind,
     ensure_generator,
@@ -69,6 +71,10 @@ logger = logging.getLogger(__name__)
 
 #: Any plan function that takes a reading given a list of Readables
 TakeReading = Callable[[Sequence[Readable]], MsgGenerator[Mapping[str, Reading]]]
+
+#: Progress position type; constrained so ``current``, ``initial`` and ``target``
+#: of a single `update_progress` call must all share one of these types
+ProgressT = TypeVar("ProgressT", float, str, tuple[float, ...], list[float], npt.NDArray[Any])
 
 
 @plan
@@ -1745,6 +1751,142 @@ def trigger_and_read(devices: Sequence[Readable], name: str = "primary") -> MsgG
 
 
 @plan
+def declare_progress(
+    name: str,
+    *,
+    parent: str | None = None,
+    initial: ProgressT | None = None,
+    target: ProgressT | None = None,
+    unit: str | None = None,
+    precision: int | None = None,
+) -> MsgGenerator[PlanProgress[Any]]:
+    """Declare a new plan-driven progress status.
+
+    ``initial``, ``target``, ``unit`` and ``precision`` are optional defaults
+    for this status: any :func:`update_progress` call that does not set one of
+    them uses the value given here, so later updates only need ``current``.
+    An :func:`update_progress` call that does set one replaces it for all
+    later updates.
+
+    Parameters
+    ----------
+    name : str
+        Display name for the progress indicator.
+    parent : str, optional
+        Name of an already-declared progress status to nest under.
+    initial, target : optional
+        Default position values at the start and end of the operation. Both
+        must be the same type, as for :func:`update_progress`. If ``initial``
+        is given, the status immediately reports ``current=initial``.
+    unit : str, optional
+        Default unit label. If neither this nor the update sets one,
+        ``'unit'`` is used.
+    precision : int, optional
+        Default decimal precision for progress display.
+
+    Yields
+    ------
+    msg : Msg
+        A message with command ``declare_progress``.
+
+    Returns
+    -------
+    status : PlanProgress
+        A status-like object compatible with ``ProgressBarManager``.
+
+    See Also
+    --------
+    :func:`bluesky.plan_stubs.update_progress`
+
+    Examples
+    --------
+    >>> def my_plan():
+    ...     yield from declare_progress("scan", initial=0, target=10, unit="step")
+    ...     for i in range(10):
+    ...         yield from update_progress("scan", current=i + 1)
+    ...     yield from update_progress("scan", done=True)
+    """
+    return (
+        yield Msg(
+            "declare_progress",
+            name=name,
+            parent=parent,
+            initial=initial,
+            target=target,
+            unit=unit,
+            precision=precision,
+        )
+    )
+
+
+@plan
+def update_progress(
+    name: str,
+    *,
+    current: ProgressT | None = None,
+    initial: ProgressT | None = None,
+    target: ProgressT | None = None,
+    unit: str | None = None,
+    precision: int | None = None,
+    fraction: float | None = None,
+    time_elapsed: float | None = None,
+    time_remaining: float | None = None,
+    done: bool = False,
+) -> MsgGenerator[None]:
+    """Update a plan-driven progress status.
+
+    Parameters
+    ----------
+    name : str
+        Name of the progress status to update (must already be declared).
+    current, initial, target :
+        Position values for computing progress. All three must be the same
+        type: ``float``/``int``, ``str``, ``tuple[float, ...]``,
+        ``list[float]`` or a numpy array. ``initial`` and ``target`` default to
+        the most recent values given to :func:`declare_progress` or an earlier
+        update, and a value given here is used for later updates too.
+    unit : str, optional
+        Unit label. Defaults, and carries over, like ``initial`` and
+        ``target``; ``'unit'`` if none has been given.
+    precision : int, optional
+        Decimal precision for progress display. Defaults, and carries over,
+        like ``initial`` and ``target``.
+    fraction : float, optional
+        Explicit 0-1 progress fraction. If ``current`` is not given and
+        ``initial`` and ``target`` are numeric, it is converted to the
+        matching ``current`` position.
+    time_elapsed, time_remaining : float, optional
+        Timing information for display.
+    done : bool
+        If True, mark this progress status as finished.
+
+    Yields
+    ------
+    msg : Msg
+        A message with command ``update_progress``.
+
+    See Also
+    --------
+    :func:`bluesky.plan_stubs.declare_progress`
+    """
+    return (
+        yield Msg(
+            "update_progress",
+            name=name,
+            current=current,
+            initial=initial,
+            target=target,
+            unit=unit,
+            precision=precision,
+            fraction=fraction,
+            time_elapsed=time_elapsed,
+            time_remaining=time_remaining,
+            done=done,
+        )
+    )
+
+
+@plan
 def broadcast_msg(
     command: str,
     objs: Iterable[Any],
@@ -2008,6 +2150,9 @@ def repeat(
     num: int | None = 1,
     delay: ScalarOrIterableFloat = 0.0,
     *,
+    progress_scope: str | None = None,
+    parent_progress_scope: str | None = None,
+    progress_units: str = "repeat",
     delay_after_completion: bool = False,
 ) -> MsgGenerator[Any]:
     """
@@ -2028,6 +2173,18 @@ def repeat(
         If None, capture data until canceled
     delay : iterable or scalar, optional
         time delay between successive readings; default is 0
+    progress_scope : str, optional
+        Name of a progress scope to declare and update after each repetition.
+        If None, no progress is reported. Progress scopes that the repeated
+        plan declares without a parent are nested under it. Ignored if ``num``
+        is None, since repeating until canceled has no target to report
+        progress towards.
+    parent_progress_scope : str, optional
+        Name of an existing progress scope to nest ``progress_scope`` under.
+        If ``num`` is None, the repeated plan's own scopes are nested directly
+        under it instead.
+    progress_units : str, optional
+        Unit label for the progress updates; default is ``"repeat"``.
     delay_after_completion : bool, optional
         If False (default), ``delay`` is the time from the start of one
         repetition to the start of the next, so the time each repetition takes
@@ -2068,11 +2225,29 @@ def repeat(
                 raise ValueError("num=%r but delays only provides %r entries" % (num, num_delays))  # noqa: UP031
         delay = iter(delay)
 
+    from .preprocessors import nest_progress_wrapper
+
+    # Repeating until canceled has no target to show progress towards, so no
+    # scope is declared and the plan's own scopes go under the parent instead.
+    scope = progress_scope if num is not None else None
+    nest_under = scope if scope is not None else parent_progress_scope
+
     def repeated_plan():
+        if scope is not None:
+            yield from declare_progress(
+                scope,
+                parent=parent_progress_scope,
+                initial=0,
+                target=num,
+                precision=0,
+                unit=progress_units,
+            )
         for i in iterator:
             now = time.time()  # Intercept the flow in its earliest moment.
             yield Msg("checkpoint")
-            yield from ensure_generator(plan())
+            yield from nest_progress_wrapper(ensure_generator(plan()), nest_under)
+            if scope is not None:
+                yield from update_progress(name=scope, current=i + 1, done=i + 1 == num)
             try:
                 d = next(delay)
             except StopIteration as stop:

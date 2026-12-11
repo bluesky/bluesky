@@ -8,6 +8,30 @@ Unreleased
 Added
 -----
 
+- Plans can report their own progress through the new ``declare_progress`` and
+  ``update_progress`` messages (``bluesky.plan_stubs.declare_progress`` and
+  ``bluesky.plan_stubs.update_progress``). The RunEngine passes the open progress
+  indicators, ``bluesky.utils.PlanProgress`` objects, to the new
+  ``RunEngine.progress_hook``. Progress indicators stay open across a pause or
+  suspension and are not re-declared when the plan is replayed.
+  ``declare_progress`` can also set ``initial``, ``target``, ``unit`` and
+  ``precision`` once, so later updates only need ``current``; an update that
+  passes one of these replaces it for the updates after it. An update giving
+  only ``fraction`` is converted to a ``current`` position when ``initial`` and
+  ``target`` are numeric.
+- Most built-in plans accept ``progress_scope`` and ``parent_progress_scope`` to
+  report their progress, optionally nested under another indicator, and
+  ``progress_units`` to set the unit label (default ``"step"``, or ``"count"``
+  for ``count``).
+  ``grid_scan``, ``rel_grid_scan``, ``list_grid_scan`` and ``rel_list_grid_scan``
+  also accept ``per_dim_progress`` to report
+  progress for each motor, and ``scan_nd`` accepts the equivalent
+  ``progress_dims``.
+- ``ProgressBarManager.new_stream`` lets one manager drive both
+  ``RunEngine.waiting_hook`` and ``RunEngine.progress_hook`` in a single display.
+- ``bluesky.protocols.Watcher`` and ``bluesky.protocols.WatcherUpdate`` describe
+  the callbacks passed to ``Watchable.watch``. ``Watchable`` is now generic in the
+  type of the reported positions.
 - ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
   thread, keeping the RunEngine's event loop free, and returns the function's
   result to the plan.  The function is called once: a plan paused while it runs

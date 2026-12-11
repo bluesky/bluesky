@@ -476,6 +476,45 @@ Expected message object is::
 This amounts to calling ``obj.stop()``.
 
 
+declare_progress
+++++++++++++++++
+
+Open a plan-driven progress indicator, optionally nested under an existing one.
+Returns a :class:`bluesky.utils.PlanProgress` and passes all open indicators to
+the RunEngine's ``progress_hook``. ``initial``, ``target``, ``unit`` and
+``precision`` are optional defaults for later ``update_progress`` messages, which
+may replace them; if ``initial`` is given, the indicator immediately reports
+``current=initial``.
+
+Expected message object is::
+
+    Msg('declare_progress', name='scan', parent=None)
+    Msg('declare_progress', name='scan', parent=None, initial=0, target=10, unit='step')
+
+This message is not replayed when the RunEngine rewinds after a pause or
+suspension, because the indicator stays open.
+
+update_progress
++++++++++++++++
+
+Update or finish a plan-driven progress indicator. ``current``, ``initial`` and
+``target`` must share a type; ``fraction`` is an alternative 0-1 value, which
+is converted to a ``current`` position when ``initial`` and ``target`` are
+numeric.
+``initial``, ``target``, ``unit`` and ``precision`` default to the most recent
+values given to ``declare_progress`` or an earlier ``update_progress``.
+
+Expected message object is::
+
+    Msg('update_progress', name='scan', current=5, initial=0, target=10, unit='step')
+    Msg('update_progress', name='scan', current=5)  # if declared with initial/target/unit
+    Msg('update_progress', name='scan', fraction=0.5)
+    Msg('update_progress', name='scan', done=True)
+
+When replayed after a pause or suspension, the update is applied to the indicator
+it originally updated, and ignored if that indicator has since finished.
+
+
 Registering Custom Commands
 ---------------------------
 
