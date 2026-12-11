@@ -41,8 +41,78 @@ def test_update_progress_notifies_watchers(RE):
     assert updates[0]["target"] == 10
     assert updates[0]["unit"] == "mm"
     assert updates[1]["fraction"] == 0.8
+    # The earlier initial/target/unit carry over, so the fraction is shown in mm.
+    assert (updates[1]["current"], updates[1]["target"], updates[1]["unit"]) == (8.0, 10, "mm")
     # finish() replays the last state at 100% (current == target)
-    assert updates[2]["current"] == updates[2]["target"] == 1
+    assert updates[2]["current"] == updates[2]["target"] == 10
+
+
+def test_declare_progress_defaults_fill_updates(RE):
+    updates = []
+
+    def plan():
+        status = yield from bps.declare_progress("scan", initial=0, target=10, unit="step", precision=2)
+        status.watch(lambda **kw: updates.append(kw))
+        yield from bps.update_progress("scan", current=4)
+        yield from bps.update_progress("scan", current=5, target=20, unit="point")
+        yield from bps.update_progress("scan", current=6)
+        yield from bps.update_progress("scan", done=True)
+
+    RE(plan())
+    keys = ("current", "initial", "target", "unit", "precision")
+    # The first entry is the declaration's own update, replayed on ``watch``.
+    assert [tuple(u[k] for k in keys) for u in updates[:4]] == [
+        (0, 0, 10, "step", 2),
+        (4, 0, 10, "step", 2),
+        (5, 0, 20, "point", 2),
+        # Values given in an update carry over to later ones.
+        (6, 0, 20, "point", 2),
+    ]
+
+
+@pytest.mark.parametrize(
+    "declared, update, expected",
+    [
+        # Converted using the declared scale, or the update's own.
+        ({"initial": 0, "target": 10}, {}, (4.0, 0, 10)),
+        ({}, {"initial": 10, "target": 20}, (14.0, 10, 20)),
+        ({"initial": (0, 0), "target": (2, 4)}, {}, ((0.8, 1.6), (0, 0), (2, 4))),
+        # No numeric scale to convert to: drawn as a 0-1 bar.
+        ({}, {}, (0.4, 0, 1)),
+        ({"initial": "start", "target": "end"}, {}, (0.4, 0, 1)),
+    ],
+)
+def test_update_progress_fraction_converted_to_position(RE, declared, update, expected):
+    updates = []
+
+    def plan():
+        status = yield from bps.declare_progress("scan", **declared)
+        status.watch(lambda **kw: updates.append(kw))
+        yield from bps.update_progress("scan", fraction=0.4, **update)
+        yield from bps.update_progress("scan", done=True)
+
+    RE(plan())
+    last = next(u for u in updates if u["fraction"] == 0.4)
+    assert (last["current"], last["initial"], last["target"]) == expected
+
+
+def test_declare_progress_without_defaults_keeps_behaviour(RE):
+    updates = []
+
+    def plan():
+        status = yield from bps.declare_progress("scan")
+        status.watch(lambda **kw: updates.append(kw))
+        yield from bps.update_progress("scan", current=4)
+        yield from bps.update_progress("scan", done=True)
+
+    RE(plan())
+    # No update until the plan sends one, and nothing is filled in for it.
+    assert (updates[0]["current"], updates[0]["initial"], updates[0]["target"], updates[0]["unit"]) == (
+        4,
+        None,
+        None,
+        "unit",
+    )
 
 
 def test_update_progress_invalid_name(RE):

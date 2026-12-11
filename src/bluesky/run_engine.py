@@ -2303,6 +2303,7 @@ class RunEngine:
         Expected message object is:
 
             Msg('declare_progress', name='scan', parent=None)
+            Msg('declare_progress', name='scan', parent=None, initial=0, target=10, unit='step')
         """
         name = msg.kwargs["name"]
         if name in self._progress_scopes:
@@ -2316,7 +2317,14 @@ class RunEngine:
                     f"Parent progress scope {parent_name!r} does not exist. "
                     f"It must be declared before its children."
                 )
-        status: PlanProgress[typing.Any] = PlanProgress(name, parent=parent)
+        status: PlanProgress[typing.Any] = PlanProgress(
+            name,
+            parent=parent,
+            initial=msg.kwargs.get("initial"),
+            target=msg.kwargs.get("target"),
+            unit=msg.kwargs.get("unit"),
+            precision=msg.kwargs.get("precision"),
+        )
         self._progress_scopes[name] = status
         self._rebuild_progress_hook()
         return status
@@ -2399,7 +2407,7 @@ class RunEngine:
                 current=msg.kwargs.get("current"),
                 initial=msg.kwargs.get("initial"),
                 target=msg.kwargs.get("target"),
-                unit=msg.kwargs.get("unit", "unit"),
+                unit=msg.kwargs.get("unit"),
                 precision=msg.kwargs.get("precision"),
                 fraction=msg.kwargs.get("fraction"),
                 time_elapsed=msg.kwargs.get("time_elapsed"),

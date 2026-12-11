@@ -13,7 +13,7 @@ from event_model.documents.resource import PartialResource
 # TypedDict is imported from typing_extensions rather than typing:
 # typing_extensions.TypedDict carries backported fixes recommended until Python
 # 3.12 (floor is 3.10).
-from typing_extensions import TypedDict
+from typing_extensions import TypedDict, Unpack
 
 # Squashes warning
 Dtype = Dtype  # type: ignore
@@ -62,10 +62,7 @@ SyncOrAsyncIterator: TypeAlias = Iterator[T] | AsyncIterator[T]
 
 
 class WatcherUpdate(TypedDict, Generic[T]):
-    """The keyword arguments passed to a `Watcher` on each progress update.
-
-    ``current``, ``initial`` and ``target`` share the same type ``T``.
-    """
+    """The keyword arguments passed to a `Watcher` on each progress update."""
 
     #: Name of the operation being watched
     name: str | None

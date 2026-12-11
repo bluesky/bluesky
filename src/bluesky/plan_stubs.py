@@ -53,6 +53,7 @@ from .utils import (
     CustomPlanMetadata,
     Msg,
     MsgGenerator,
+    PlanProgress,
     ScalarOrIterableFloat,
     all_safe_rewind,
     ensure_generator,
@@ -1750,8 +1751,22 @@ def trigger_and_read(devices: Sequence[Readable], name: str = "primary") -> MsgG
 
 
 @plan
-def declare_progress(name: str, *, parent: str | None = None) -> MsgGenerator:
+def declare_progress(
+    name: str,
+    *,
+    parent: str | None = None,
+    initial: ProgressT | None = None,
+    target: ProgressT | None = None,
+    unit: str | None = None,
+    precision: int | None = None,
+) -> MsgGenerator[PlanProgress[Any]]:
     """Declare a new plan-driven progress status.
+
+    ``initial``, ``target``, ``unit`` and ``precision`` are optional defaults
+    for this status: any :func:`update_progress` call that does not set one of
+    them uses the value given here, so later updates only need ``current``.
+    An :func:`update_progress` call that does set one replaces it for all
+    later updates.
 
     Parameters
     ----------
@@ -1759,6 +1774,15 @@ def declare_progress(name: str, *, parent: str | None = None) -> MsgGenerator:
         Display name for the progress indicator.
     parent : str, optional
         Name of an already-declared progress status to nest under.
+    initial, target : optional
+        Default position values at the start and end of the operation. Both
+        must be the same type, as for :func:`update_progress`. If ``initial``
+        is given, the status immediately reports ``current=initial``.
+    unit : str, optional
+        Default unit label. If neither this nor the update sets one,
+        ``'unit'`` is used.
+    precision : int, optional
+        Default decimal precision for progress display.
 
     Yields
     ------
@@ -1773,8 +1797,25 @@ def declare_progress(name: str, *, parent: str | None = None) -> MsgGenerator:
     See Also
     --------
     :func:`bluesky.plan_stubs.update_progress`
+
+    Examples
+    --------
+    >>> yield from declare_progress("scan", initial=0, target=10, unit="step")
+    >>> for i in range(10):
+    ...     yield from update_progress("scan", current=i + 1)
+    >>> yield from update_progress("scan", done=True)
     """
-    return (yield Msg("declare_progress", name=name, parent=parent))
+    return (
+        yield Msg(
+            "declare_progress",
+            name=name,
+            parent=parent,
+            initial=initial,
+            target=target,
+            unit=unit,
+            precision=precision,
+        )
+    )
 
 
 @plan
@@ -1784,13 +1825,13 @@ def update_progress(
     current: ProgressT | None = None,
     initial: ProgressT | None = None,
     target: ProgressT | None = None,
-    unit: str = "unit",
+    unit: str | None = None,
     precision: int | None = None,
     fraction: float | None = None,
     time_elapsed: float | None = None,
     time_remaining: float | None = None,
     done: bool = False,
-) -> MsgGenerator:
+) -> MsgGenerator[None]:
     """Update a plan-driven progress status.
 
     Parameters
@@ -1800,13 +1841,19 @@ def update_progress(
     current, initial, target :
         Position values for computing progress. All three must be the same
         type: ``float``/``int``, ``str``, ``tuple[float, ...]``,
-        ``list[float]`` or a numpy array.
-    unit : str
-        Unit label, default ``'unit'``.
-    precision :
-        Decimal precision for progress display.
+        ``list[float]`` or a numpy array. ``initial`` and ``target`` default to
+        the most recent values given to :func:`declare_progress` or an earlier
+        update, and a value given here is used for later updates too.
+    unit : str, optional
+        Unit label. Defaults, and carries over, like ``initial`` and
+        ``target``; ``'unit'`` if none has been given.
+    precision : int, optional
+        Decimal precision for progress display. Defaults, and carries over,
+        like ``initial`` and ``target``.
     fraction : float, optional
-        Explicit 0-1 progress fraction.
+        Explicit 0-1 progress fraction. If ``current`` is not given and
+        ``initial`` and ``target`` are numeric, it is converted to the
+        matching ``current`` position.
     time_elapsed, time_remaining : float, optional
         Timing information for display.
     done : bool

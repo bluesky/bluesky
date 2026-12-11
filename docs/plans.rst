@@ -784,9 +784,7 @@ the setup).
 Pre-assembled plans
 -------------------
 
-Most pre-assembled plans, such as ``count``, ``scan``, ``list_scan``,
-``grid_scan``, ``scan_nd``, the spiral scans and ``adaptive_scan``, accept these
-optional arguments:
+The pre-assembled plans listed below accept these optional arguments:
 
 * ``progress_scope``: a name for the plan's progress indicator. No progress is
   reported if it is not given.
@@ -802,6 +800,63 @@ under the overall one. ``scan_nd`` accepts the same per-dimension progress
 through ``progress_dims``: a list of ``(name, num)`` pairs listed slowest
 dimension first, whose ``num`` values multiply to the number of points in the
 trajectory.
+
+.. list-table:: Pre-assembled plans that report progress
+   :header-rows: 1
+
+   * - Plan
+     - Per-dimension progress
+   * - :func:`~bluesky.plans.count`
+     - 
+   * - :func:`~bluesky.plans.scan`
+     - 
+   * - :func:`~bluesky.plans.rel_scan`
+     - 
+   * - :func:`~bluesky.plans.list_scan`
+     - 
+   * - :func:`~bluesky.plans.rel_list_scan`
+     - 
+   * - :func:`~bluesky.plans.log_scan`
+     - 
+   * - :func:`~bluesky.plans.rel_log_scan`
+     - 
+   * - :func:`~bluesky.plans.grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.rel_grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.list_grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.rel_list_grid_scan`
+     - ``per_dim_progress``
+   * - :func:`~bluesky.plans.scan_nd`
+     - ``progress_dims``
+   * - :func:`~bluesky.plans.inner_product_scan`
+     - 
+   * - :func:`~bluesky.plans.relative_inner_product_scan`
+     - 
+   * - :func:`~bluesky.plans.x2x_scan`
+     - 
+   * - :func:`~bluesky.plans.adaptive_scan`
+     - 
+   * - :func:`~bluesky.plans.rel_adaptive_scan`
+     - 
+   * - :func:`~bluesky.plans.tune_centroid`
+     - 
+   * - :func:`~bluesky.plans.spiral`
+     - 
+   * - :func:`~bluesky.plans.rel_spiral`
+     - 
+   * - :func:`~bluesky.plans.spiral_fermat`
+     - 
+   * - :func:`~bluesky.plans.rel_spiral_fermat`
+     - 
+   * - :func:`~bluesky.plans.spiral_square`
+     - 
+   * - :func:`~bluesky.plans.rel_spiral_square`
+     - 
+
+The other pre-assembled plans (``tweak``, ``ramp_plan`` and ``fly``) do not
+report progress.
 
 .. code-block:: python
 
@@ -821,7 +876,24 @@ Custom plans declare their own progress indicator with
 :func:`~bluesky.plan_stubs.update_progress`, and finish it with ``done=True``.
 ``current``, ``initial`` and ``target`` must all have the same type: numbers,
 strings, tuples, lists or numpy arrays. Alternatively, pass ``fraction`` as a
-value between 0 and 1.
+value between 0 and 1. If ``initial`` and ``target`` are numeric (given in the
+update or to ``declare_progress``), the fraction is converted to a ``current``
+position between them, so the display stays in the plan's units; otherwise it is
+shown as a 0-1 bar.
+
+``declare_progress`` optionally accepts ``initial``, ``target``, ``unit`` and
+``precision``. Any later ``update_progress`` that does not set one of these uses
+the declared value, so updates only need to pass ``current``. If ``initial`` is
+given, the indicator starts at ``current=initial`` straight away, without a
+separate update. Passing one of these values to ``update_progress`` replaces it
+from then on, for example if the target changes part way through a plan:
+
+.. code-block:: python
+
+    yield from declare_progress("scan", initial=0, target=10, unit="step")
+    yield from update_progress("scan", current=5)               # 5/10 step
+    yield from update_progress("scan", current=6, target=20)    # 6/20 step
+    yield from update_progress("scan", current=7)               # 7/20 step
 
 An indicator must be declared before it is updated, and a parent must be
 declared before its children. Any indicators a plan leaves open are finished
@@ -837,17 +909,14 @@ both its overall progress and the progress of the current scan:
     from bluesky.plans import scan
 
     def scan_samples(detectors, motor, sample_stage, positions):
-        total = len(positions)
-        yield from declare_progress("samples")
-        yield from update_progress("samples", current=0, initial=0, target=total,
-                                   unit="sample")
+        yield from declare_progress("samples", initial=0, target=len(positions),
+                                    unit="sample")
         for i, position in enumerate(positions):
             yield from mv(sample_stage, position)
             yield from scan(detectors, motor, -1, 1, 11,
                             progress_scope=f"sample {i + 1}",
                             parent_progress_scope="samples")
-            yield from update_progress("samples", current=i + 1, initial=0,
-                                       target=total, unit="sample")
+            yield from update_progress("samples", current=i + 1)
         yield from update_progress("samples", done=True)
 
     RE(scan_samples([det], motor, sample_stage, [0, 10, 20]))

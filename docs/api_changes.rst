@@ -33,6 +33,11 @@ Added
   indicators, ``bluesky.utils.PlanProgress`` objects, to the new
   ``RunEngine.progress_hook``. Progress indicators stay open across a pause or
   suspension and are not re-declared when the plan is replayed.
+  ``declare_progress`` can also set ``initial``, ``target``, ``unit`` and
+  ``precision`` once, so later updates only need ``current``; an update that
+  passes one of these replaces it for the updates after it. An update giving
+  only ``fraction`` is converted to a ``current`` position when ``initial`` and
+  ``target`` are numeric.
 - Most built-in plans accept ``progress_scope`` and ``parent_progress_scope`` to
   report their progress, optionally nested under another indicator, and
   ``progress_units`` to set the unit label (default ``"step"``, or ``"count"``

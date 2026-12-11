@@ -1425,6 +1425,27 @@ def apply_to_dict_recursively(d, f):
     return d
 
 
+def _interpolate_progress(initial: Any, target: Any, fraction: float) -> Any:
+    """Return the position ``fraction`` of the way from ``initial`` to ``target``.
+
+    Returns None if they are missing or not numeric (e.g. strings).
+    """
+    if initial is None or target is None or isinstance(initial, str | bool) or isinstance(target, str | bool):
+        return None
+    try:
+        start, end = np.asarray(initial, dtype=float), np.asarray(target, dtype=float)
+    except (TypeError, ValueError):
+        return None
+    if start.shape != end.shape:
+        return None
+    position = start + fraction * (end - start)
+    if isinstance(initial, np.ndarray):
+        return position
+    if isinstance(initial, tuple | list):
+        return type(initial)(position.tolist())
+    return float(position)
+
+
 class PlanProgress(Watchable[T]):
     """A Watchable object for plan-driven progress reporting.
 
@@ -1433,17 +1454,37 @@ class PlanProgress(Watchable[T]):
     Created by the ``declare_progress`` message and updated by
     ``update_progress``. Generic in the type of ``current``, ``initial`` and
     ``target``.
+
+    ``initial``, ``target``, ``unit`` and ``precision`` given here are used for
+    any update that does not set them itself, and an update that does set one
+    replaces it for all later updates.  If ``initial`` is given here, the status
+    immediately reports ``current=initial``.
     """
 
-    def __init__(self, name: str, *, parent: "PlanProgress[Any] | None" = None):
+    def __init__(
+        self,
+        name: str,
+        *,
+        parent: "PlanProgress[Any] | None" = None,
+        initial: T | None = None,
+        target: T | None = None,
+        unit: str | None = None,
+        precision: int | None = None,
+    ):
         self.name = name
         self.parent = parent
         self._done = False
         self._watchers: list[Watcher[T]] = []
         self._last_state: WatcherUpdate[T] | None = None
+        self._initial = initial
+        self._target = target
+        self._unit = unit
+        self._precision = precision
         # Measured on the status, not the transient TerminalProgressBar, so the
         # rate/ETA survive progress-bar rebuilds instead of resetting to ~0.
         self._start_time = time.time()
+        if initial is not None:
+            self._notify(current=initial)
 
     @property
     def done(self) -> bool:
@@ -1461,17 +1502,30 @@ class PlanProgress(Watchable[T]):
         current: T | None = None,
         initial: T | None = None,
         target: T | None = None,
-        unit: str = "unit",
+        unit: str | None = None,
         precision: int | None = None,
         fraction: float | None = None,
         time_elapsed: float | None = None,
         time_remaining: float | None = None,
     ) -> None:
-        # TerminalProgressBar needs current/initial/target to show a bar.
-        # Synthesize them from fraction if not provided.
-        if fraction is not None and current is None and initial is None and target is None:
-            # A fraction-only update is drawn as a 0-1 bar.
-            current, initial, target = cast(T, fraction), cast(T, 0), cast(T, 1)
+        # Values given in an update replace the defaults for later updates.
+        if initial is not None:
+            self._initial = initial
+        if target is not None:
+            self._target = target
+        if unit is not None:
+            self._unit = unit
+        if precision is not None:
+            self._precision = precision
+        initial, target, precision = self._initial, self._target, self._precision
+        unit = "unit" if self._unit is None else self._unit
+        # TerminalProgressBar needs current/initial/target to show a bar, so
+        # convert a fraction into a position between initial and target, or
+        # draw a 0-1 bar if there is no numeric scale to convert to.
+        if fraction is not None and current is None:
+            current = _interpolate_progress(initial, target, fraction)
+            if current is None:
+                current, initial, target = cast(T, fraction), cast(T, 0), cast(T, 1)
         if time_elapsed is None:
             time_elapsed = time.time() - self._start_time
         self._last_state = {
