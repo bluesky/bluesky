@@ -8,25 +8,10 @@ Unreleased
 Added
 -----
 
-- Suspenders accept signals implementing ``bluesky.protocols.Subscribable``,
-  such as ophyd-async signals, as well as ophyd ones.  ``install`` picks the
-  subscription style from the signal.  For a ``Subscribable`` it subscribes,
-  and ``remove`` unsubscribes, on the RunEngine's event loop, since a
-  subscription belongs to the loop that made it.  Passing a signal that is
-  neither now raises a ``RuntimeError`` from ``install`` rather than an
-  ``AttributeError``.  Passing ``event_type`` alongside a ``Subscribable``
-  signal also raises, rather than being silently ignored: that style has no
-  event types, so a caller asking for one would otherwise get a suspender
-  watching something else with nothing said.
-- ``bluesky.plan_stubs.check_value`` checks a value with
-  ``obj.check_value(value)`` through the new ``check_value`` message.
-
-  .. code-block:: python
-
-      yield from bps.check_value(motor, 5)
-      yield from bps.mv(motor, 5)
-
-- ``bluesky.plan_stubs.loc`` locates one object and returns its ``Location``.
+- ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
+  thread, keeping the RunEngine's event loop free, and returns the function's
+  result to the plan.  The function is called once: a plan paused while it runs
+  waits for it on resume.
 - Plans can report their own progress through the new ``declare_progress`` and
   ``update_progress`` messages (``bluesky.plan_stubs.declare_progress`` and
   ``bluesky.plan_stubs.update_progress``). The RunEngine passes the open progress
@@ -56,6 +41,46 @@ Added
   result to the plan.  The function is called once: a plan paused while it runs
   waits for it on resume.
 
+Fixed
+-----
+
+- An Event Descriptor's ``hints`` only list fields that are among its
+  ``data_keys``.  A device hinting a field it did not describe produced a
+  descriptor whose hints named data that was never recorded.
+- ``bluesky.run_engine.call_in_bluesky_event_loop`` no longer keeps the
+  caller's local variables alive after the coroutine raises.  Previously a
+  reference cycle through the exception's traceback meant they were only
+  freed by Python's cycle collector, possibly later and on another thread.
+- A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
+  ``f`` or ``self`` through to the plan function instead of raising
+  ``TypeError``.
+
+v1.16.0 (2026-10-27)
+====================
+
+Added
+-----
+
+- Suspenders accept signals implementing ``bluesky.protocols.Subscribable``,
+  such as ophyd-async signals, as well as ophyd ones.  ``install`` picks the
+  subscription style from the signal.  For a ``Subscribable`` it subscribes,
+  and ``remove`` unsubscribes, on the RunEngine's event loop, since a
+  subscription belongs to the loop that made it.  Passing a signal that is
+  neither now raises a ``RuntimeError`` from ``install`` rather than an
+  ``AttributeError``.  Passing ``event_type`` alongside a ``Subscribable``
+  signal also raises, rather than being silently ignored: that style has no
+  event types, so a caller asking for one would otherwise get a suspender
+  watching something else with nothing said.
+- ``bluesky.plan_stubs.check_value`` checks a value with
+  ``obj.check_value(value)`` through the new ``check_value`` message.
+
+  .. code-block:: python
+
+      yield from bps.check_value(motor, 5)
+      yield from bps.mv(motor, 5)
+
+- ``bluesky.plan_stubs.loc`` locates one object and returns its ``Location``.
+
 Removed
 -------
 
@@ -70,18 +95,6 @@ Removed
 
 Fixed
 -----
-
-- An Event Descriptor's ``hints`` only list fields that are among its
-  ``data_keys``.  A device hinting a field it did not describe produced a
-  descriptor whose hints named data that was never recorded.
-
-- ``bluesky.run_engine.call_in_bluesky_event_loop`` no longer keeps the
-  caller's local variables alive after the coroutine raises.  Previously a
-  reference cycle through the exception's traceback meant they were only
-  freed by Python's cycle collector, possibly later and on another thread.
-- A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
-  ``f`` or ``self`` through to the plan function instead of raising
-  ``TypeError``.
 
 - A plan aborted while parked in a ``wait_for`` cancels the tasks that wait was
   running.  Nothing else held a reference to them, and ``asyncio.wait`` does not
