@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Live Visualization and Processing &#8212; bluesky 1.16.1.dev30+gbb5306cdb documentation</title>
+    <title>Live Visualization and Processing &#8212; bluesky 1.16.1.dev37+g483ef6174 documentation</title>
   
   
   
@@ -39,14 +39,14 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=55c26ed414f5f8a31ebb" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=55c26ed414f5f8a31ebb" />
 
-    <script src="_static/documentation_options.js?v=817ec935"></script>
+    <script src="_static/documentation_options.js?v=f9f9f385"></script>
     <script src="_static/doctools.js?v=888ff710"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'callbacks';</script>
     <script>
         DOCUMENTATION_OPTIONS.theme_version = '0.17.1';
         DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://blueskyproject.io/bluesky/switcher.json';
-        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev30+gbb5306cdb';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = '1.16.1.dev37+g483ef6174';
         DOCUMENTATION_OPTIONS.show_version_warning_banner =
             false;
         </script>
@@ -57,7 +57,7 @@
     <link rel="prev" title="Recording Metadata" href="metadata.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.16.1.dev30+gbb5306cdb" />
+  <meta name="docsearch:version" content="1.16.1.dev37+g483ef6174" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -772,16 +772,16 @@ row is added to the table. Demo:</p>
 <span class="go">+-----------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |      motor |        det |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">|         1 | 12:32:16.6 |      1.000 |      0.607 |</span>
-<span class="go">|         2 | 12:32:16.6 |      2.000 |      0.135 |</span>
-<span class="go">|         3 | 12:32:16.6 |      3.000 |      0.011 |</span>
-<span class="go">|         4 | 12:32:16.6 |      4.000 |      0.000 |</span>
-<span class="go">|         5 | 12:32:16.6 |      5.000 |      0.000 |</span>
+<span class="go">|         1 | 14:53:48.6 |      1.000 |      0.607 |</span>
+<span class="go">|         2 | 14:53:48.6 |      2.000 |      0.135 |</span>
+<span class="go">|         3 | 14:53:48.6 |      3.000 |      0.011 |</span>
+<span class="go">|         4 | 14:53:48.6 |      4.000 |      0.000 |</span>
+<span class="go">|         5 | 14:53:48.6 |      5.000 |      0.000 |</span>
 <span class="go">+-----------+------------+------------+------------+</span>
-<span class="go">generator scan ['7e952356'] (scan num: 1)</span>
+<span class="go">generator scan ['6fcf5f99'] (scan num: 1)</span>
 
 
-<span class="gh">Out[4]: </span><span class="go">('7e952356-b1b6-489e-955e-abfb6bba2b76',)</span>
+<span class="gh">Out[4]: </span><span class="go">('6fcf5f99-ba51-4f81-a89a-e5efe5365b4d',)</span>
 </pre></div>
 </div>
 <p>Pass an empty list of columns to show simply ‘time’ and ‘seq_num’ (sequence
@@ -1448,23 +1448,23 @@ plans in <code class="xref py py-mod docutils literal notranslate"><span class="
 <span class="gp">In [9]: </span><span class="n">RE</span><span class="p">(</span><span class="n">scan</span><span class="p">(</span><span class="n">dets</span><span class="p">,</span> <span class="n">motor</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>  <span class="c1"># automatically prints table, shows plot</span>
 
 
-<span class="go">Transient Scan ID: 2     Time: 2026-12-11 12:32:33</span>
-<span class="go">Persistent Unique Scan ID: 'fde43688-d380-40d2-9089-c05b1086f785'</span>
+<span class="go">Transient Scan ID: 2     Time: 2026-12-11 14:54:03</span>
+<span class="go">Persistent Unique Scan ID: 'ca48be6c-e476-486f-af30-30584f98b820'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
 <span class="go">|   seq_num |       time |      motor |       det1 |       det2 |</span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
-<span class="go">|         1 | 12:32:33.0 |      1.000 |      0.000 |      0.271 |</span>
-<span class="go">|         2 | 12:32:33.2 |      2.000 |      0.000 |      0.271 |</span>
-<span class="go">|         3 | 12:32:33.3 |      3.000 |      0.000 |      0.271 |</span>
-<span class="go">|         4 | 12:32:33.5 |      4.000 |      0.000 |      0.271 |</span>
-<span class="go">|         5 | 12:32:33.6 |      5.000 |      0.000 |      0.271 |</span>
+<span class="go">|         1 | 14:54:03.1 |      1.000 |      0.000 |      0.271 |</span>
+<span class="go">|         2 | 14:54:03.3 |      2.000 |      0.000 |      0.271 |</span>
+<span class="go">|         3 | 14:54:03.4 |      3.000 |      0.000 |      0.271 |</span>
+<span class="go">|         4 | 14:54:03.5 |      4.000 |      0.000 |      0.271 |</span>
+<span class="go">|         5 | 14:54:03.6 |      5.000 |      0.000 |      0.271 |</span>
 <span class="go">+-----------+------------+------------+------------+------------+</span>
-<span class="go">generator scan ['fde43688'] (scan num: 2)</span>
+<span class="go">generator scan ['ca48be6c'] (scan num: 2)</span>
 
 
 
-<span class="gh">Out[9]: </span><span class="go">('fde43688-d380-40d2-9089-c05b1086f785',)</span>
+<span class="gh">Out[9]: </span><span class="go">('ca48be6c-e476-486f-af30-30584f98b820',)</span>
 </pre></div>
 </div>
 <figure class="align-default">
@@ -1922,20 +1922,20 @@ We are setting up a <em>subscription</em>.</p>
 <span class="gp">In [13]: </span><span class="n">RE</span><span class="p">(</span><span class="n">count</span><span class="p">([</span><span class="n">det</span><span class="p">]),</span> <span class="p">{</span><span class="s1">'event'</span><span class="p">:</span> <span class="n">print_data</span><span class="p">})</span>
 
 
-<span class="go">Transient Scan ID: 3     Time: 2026-12-11 12:32:34</span>
-<span class="go">Persistent Unique Scan ID: '70a26ba5-ea20-4cfb-b3ff-a66f776b5f15'</span>
+<span class="go">Transient Scan ID: 3     Time: 2026-12-11 14:54:04</span>
+<span class="go">Persistent Unique Scan ID: '0abadb2e-4c68-455b-9ebd-19e4ab12f4d1'</span>
 <span class="go">New stream: 'primary'</span>
 <span class="go">+-----------+------------+------------+</span>
 <span class="go">|   seq_num |       time |        det |</span>
 <span class="go">+-----------+------------+------------+</span>
-<span class="go">|         1 | 12:32:34.6 |      0.000 |</span>
+<span class="go">|         1 | 14:54:04.5 |      0.000 |</span>
 <span class="go">Measured: {'det': np.float64(3.726653172078671e-06)}</span>
 <span class="go">+-----------+------------+------------+</span>
-<span class="go">generator count ['70a26ba5'] (scan num: 3)</span>
+<span class="go">generator count ['0abadb2e'] (scan num: 3)</span>
 
 
 
-<span class="gh">Out[13]: </span><span class="go">('70a26ba5-ea20-4cfb-b3ff-a66f776b5f15',)</span>
+<span class="gh">Out[13]: </span><span class="go">('0abadb2e-4c68-455b-9ebd-19e4ab12f4d1',)</span>
 </pre></div>
 </div>
 <p>Each time the RunEngine generates a new Event Document (i.e., data point)
@@ -2584,7 +2584,7 @@ anywhere.</p>
 
   
   <div class="tocsection editthispage">
-    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev30+gbb5306cdb/docs/callbacks.rst">
+    <a href="https://github.com/bluesky/bluesky/edit/1.16.1.dev37+g483ef6174/docs/callbacks.rst">
       <i class="fa-solid fa-pencil"></i>
       
       
