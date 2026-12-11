@@ -8,10 +8,6 @@ Unreleased
 Added
 -----
 
-- ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
-  thread, keeping the RunEngine's event loop free, and returns the function's
-  result to the plan.  The function is called once: a plan paused while it runs
-  waits for it on resume.
 - Plans can report their own progress through the new ``declare_progress`` and
   ``update_progress`` messages (``bluesky.plan_stubs.declare_progress`` and
   ``bluesky.plan_stubs.update_progress``). The RunEngine passes the open progress
