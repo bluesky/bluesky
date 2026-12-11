@@ -2356,6 +2356,7 @@ def fly(
     collect_flush_period: float | None = None,
     stream_name: str | None = None,
     collect: bool = False,
+    ensure_flyer_ordering: bool = False,
     watch: Sequence[str] = (),
 ) -> MsgGenerator[str]:
     """
@@ -2374,6 +2375,10 @@ def fly(
     collect : bool, optional
         If set, declare the stream from the flyers' `describe_collect`
         rather than `describe`. Only used if `stream_name` is set.
+        Default is `False`.
+    ensure_flyer_ordering : bool, optional
+        If set, ensure the ordering of provided flyers is respected, so kickoffs follow this ordering,
+        and each flyer's kickoff is finished before kicking off the next flyer.
         Default is `False`.
     watch: set of watch groups, optional
         Additional groups to monitor while collecting from flyers.
@@ -2397,6 +2402,7 @@ def fly(
             collect_flush_period=collect_flush_period,
             stream_name=stream_name,
             collect=collect,
+            ensure_flyer_ordering=ensure_flyer_ordering,
             watch=watch,
         )
 
