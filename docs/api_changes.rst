@@ -8,10 +8,34 @@ Unreleased
 Added
 -----
 
-- ``bluesky.run_engine.call_in_bluesky_event_loop`` takes an optional
-  ``run_engine`` keyword argument to run the coroutine on that RunEngine's
-  event loop instead of the global bluesky event loop (the loop of the most
-  recently created RunEngine).
+- ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
+  thread, keeping the RunEngine's event loop free, and returns the function's
+  result to the plan.  The function is called once: a plan paused while it runs
+  waits for it on resume.
+
+Fixed
+-----
+
+- An Event Descriptor's ``hints`` only list fields that are among its
+  ``data_keys``.  A device hinting a field it did not describe produced a
+  descriptor whose hints named data that was never recorded.
+- ``bluesky.run_engine.call_in_bluesky_event_loop`` no longer keeps the
+  caller's local variables alive after the coroutine raises.  Previously a
+  reference cycle through the exception's traceback meant they were only
+  freed by Python's cycle collector, possibly later and on another thread.
+  ``RunEngine.request_pause``, ``RunEngine.resume`` and installing or removing
+  a suspender on a ``Subscribable`` signal had the same problem and are fixed
+  the same way.
+- A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
+  ``f`` or ``self`` through to the plan function instead of raising
+  ``TypeError``.
+
+v1.16.0 (2026-10-27)
+====================
+
+Added
+-----
+
 - Suspenders accept signals implementing ``bluesky.protocols.Subscribable``,
   such as ophyd-async signals, as well as ophyd ones.  ``install`` picks the
   subscription style from the signal.  For a ``Subscribable`` it subscribes,
@@ -31,10 +55,6 @@ Added
       yield from bps.mv(motor, 5)
 
 - ``bluesky.plan_stubs.loc`` locates one object and returns its ``Location``.
-- ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
-  thread, keeping the RunEngine's event loop free, and returns the function's
-  result to the plan.  The function is called once: a plan paused while it runs
-  waits for it on resume.
 
 Removed
 -------
@@ -50,17 +70,6 @@ Removed
 
 Fixed
 -----
-
-- ``bluesky.run_engine.call_in_bluesky_event_loop`` no longer keeps the
-  caller's local variables alive after the coroutine raises.  Previously a
-  reference cycle through the exception's traceback meant they were only
-  freed by Python's cycle collector, possibly later and on another thread.
-  ``RunEngine.request_pause``, ``RunEngine.resume`` and installing or removing
-  a suspender on a ``Subscribable`` signal had the same problem and now go
-  through ``call_in_bluesky_event_loop``.
-- A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
-  ``f`` or ``self`` through to the plan function instead of raising
-  ``TypeError``.
 
 - A plan aborted while parked in a ``wait_for`` cancels the tasks that wait was
   running.  Nothing else held a reference to them, and ``asyncio.wait`` does not

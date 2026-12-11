@@ -830,7 +830,7 @@ class RunEngine:
         if self.state == "panicked":
             raise RuntimeError("The RunEngine is panicked and cannot be recovered. You must restart bluesky.")
         # TODO add a timeout here?
-        return call_in_bluesky_event_loop(self._request_pause_coro(defer), run_engine=self)
+        return _call_in_loop(self._request_pause_coro(defer), self.loop)
 
     async def _request_pause_coro(self, defer=False):
         # We are pausing. Cancel any deferred pause previously requested.
@@ -1017,7 +1017,7 @@ class RunEngine:
         # Notify Devices of the resume in case they want to clean up.
         for obj in self._objs_seen:
             if isinstance(obj, Pausable):
-                call_in_bluesky_event_loop(maybe_await(obj.resume()), run_engine=self)
+                _call_in_loop(maybe_await(obj.resume()), self.loop)
         plan_return = self._resume_task()
         if self._interrupted:
             raise RunEngineInterrupted(self.pause_msg) from None
@@ -2955,26 +2955,10 @@ def in_bluesky_event_loop() -> bool:
         return loop is _bluesky_event_loop
 
 
-def call_in_bluesky_event_loop(
-    coro: typing.Awaitable[T],
-    timeout: float | None = None,
-    *,
-    run_engine: "RunEngine | None" = None,
+def _call_in_loop(
+    coro: typing.Awaitable[T], loop: asyncio.AbstractEventLoop | None, timeout: float | None = None
 ) -> T:
-    """Run ``coro`` on a bluesky event loop from another thread and wait for its result.
-
-    Parameters
-    ----------
-    coro : awaitable
-        The coroutine to run.
-    timeout : float, optional
-        Seconds to wait for the result before raising ``TimeoutError``.
-    run_engine : RunEngine, optional
-        Run ``coro`` on this RunEngine's event loop.  By default the global
-        bluesky event loop is used, which is the loop of the most recently
-        created RunEngine.
-    """
-    loop = _bluesky_event_loop if run_engine is None else run_engine.loop
+    """Run ``coro`` on ``loop`` from another thread and wait for its result."""
     if loop is None or not loop.is_running():
         # Quell "coroutine never awaited" warnings
         if iscoroutine(coro):
@@ -2990,6 +2974,10 @@ def call_in_bluesky_event_loop(
         # Break the frame -> fut -> exception -> traceback -> frame cycle so the
         # caller's locals are freed by reference counting if this raises.
         del fut
+
+
+def call_in_bluesky_event_loop(coro: typing.Awaitable[T], timeout: float | None = None) -> T:
+    return _call_in_loop(coro, _bluesky_event_loop, timeout)
 
 
 def autoawait_in_bluesky_event_loop(ip=None):

@@ -9,6 +9,7 @@ import bluesky.plan_stubs as bps
 from bluesky import Msg
 from bluesky.run_engine import (
     RunEngineInterrupted,
+    _call_in_loop,
     autoawait_in_bluesky_event_loop,
     call_in_bluesky_event_loop,
     in_bluesky_event_loop,
@@ -40,7 +41,7 @@ def test_call_in_bluesky_event_loop(RE):
     assert event_loop == RE._loop
 
 
-def test_call_in_bluesky_event_loop_with_run_engine(make_RE):
+def test_call_in_loop_uses_given_loop(make_RE):
     async def get_loop():
         return asyncio.get_running_loop()
 
@@ -48,7 +49,8 @@ def test_call_in_bluesky_event_loop_with_run_engine(make_RE):
     # The newest RunEngine's loop becomes the global bluesky event loop.
     second = make_RE()
     assert call_in_bluesky_event_loop(get_loop()) is second.loop
-    assert call_in_bluesky_event_loop(get_loop(), run_engine=first) is first.loop
+    # RunEngine methods and suspenders must still reach their own, older loop.
+    assert _call_in_loop(get_loop(), first.loop) is first.loop
 
 
 def _assert_frees_caller_locals(call, exc_type):
