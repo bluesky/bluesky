@@ -47,10 +47,6 @@ Removed
 Fixed
 -----
 
-- An Event Descriptor's ``hints`` only list fields that are among its
-  ``data_keys``.  A device hinting a field it did not describe produced a
-  descriptor whose hints named data that was never recorded.
-
 - ``bluesky.run_engine.call_in_bluesky_event_loop`` no longer keeps the
   caller's local variables alive after the coroutine raises.  Previously a
   reference cycle through the exception's traceback meant they were only
