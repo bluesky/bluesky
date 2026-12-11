@@ -1425,10 +1425,12 @@ def apply_to_dict_recursively(d, f):
     return d
 
 
-def _interpolate_progress(initial: Any, target: Any, fraction: float) -> Any:
+def _interpolate_progress(initial: T | None, target: T | None, fraction: float) -> T | None:
     """Return the position ``fraction`` of the way from ``initial`` to ``target``.
 
-    Returns None if they are missing or not numeric (e.g. strings).
+    The result has the same type as ``initial`` and ``target`` (an int position
+    becomes a float).  Returns None if they are missing or not numeric (e.g.
+    strings).
     """
     if initial is None or target is None or isinstance(initial, str | bool) or isinstance(target, str | bool):
         return None
@@ -1440,10 +1442,10 @@ def _interpolate_progress(initial: Any, target: Any, fraction: float) -> Any:
         return None
     position = start + fraction * (end - start)
     if isinstance(initial, np.ndarray):
-        return position
+        return cast(T, position)
     if isinstance(initial, tuple | list):
-        return type(initial)(position.tolist())
-    return float(position)
+        return cast(T, type(initial)(position.tolist()))
+    return cast(T, float(position))
 
 
 class PlanProgress(Watchable[T]):
