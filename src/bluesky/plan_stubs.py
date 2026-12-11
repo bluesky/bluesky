@@ -1800,10 +1800,11 @@ def declare_progress(
 
     Examples
     --------
-    >>> yield from declare_progress("scan", initial=0, target=10, unit="step")
-    >>> for i in range(10):
-    ...     yield from update_progress("scan", current=i + 1)
-    >>> yield from update_progress("scan", done=True)
+    >>> def my_plan():
+    ...     yield from declare_progress("scan", initial=0, target=10, unit="step")
+    ...     for i in range(10):
+    ...         yield from update_progress("scan", current=i + 1)
+    ...     yield from update_progress("scan", done=True)
     """
     return (
         yield Msg(
@@ -2175,9 +2176,13 @@ def repeat(
     progress_scope : str, optional
         Name of a progress scope to declare and update after each repetition.
         If None, no progress is reported. Progress scopes that the repeated
-        plan declares without a parent are nested under it.
+        plan declares without a parent are nested under it. Ignored if ``num``
+        is None, since repeating until canceled has no target to report
+        progress towards.
     parent_progress_scope : str, optional
         Name of an existing progress scope to nest ``progress_scope`` under.
+        If ``num`` is None, the repeated plan's own scopes are nested directly
+        under it instead.
     progress_units : str, optional
         Unit label for the progress updates; default is ``"repeat"``.
     delay_after_completion : bool, optional
@@ -2222,25 +2227,27 @@ def repeat(
 
     from .preprocessors import nest_progress_wrapper
 
+    # Repeating until canceled has no target to show progress towards, so no
+    # scope is declared and the plan's own scopes go under the parent instead.
+    scope = progress_scope if num is not None else None
+    nest_under = scope if scope is not None else parent_progress_scope
+
     def repeated_plan():
-        if progress_scope is not None:
-            if num is not None:
-                yield from declare_progress(
-                    progress_scope,
-                    parent=parent_progress_scope,
-                    initial=0,
-                    target=num,
-                    precision=0,
-                    unit=progress_units,
-                )
-            else:
-                yield from declare_progress(progress_scope, parent=parent_progress_scope, unit=progress_units)
+        if scope is not None:
+            yield from declare_progress(
+                scope,
+                parent=parent_progress_scope,
+                initial=0,
+                target=num,
+                precision=0,
+                unit=progress_units,
+            )
         for i in iterator:
             now = time.time()  # Intercept the flow in its earliest moment.
             yield Msg("checkpoint")
-            yield from nest_progress_wrapper(ensure_generator(plan()), progress_scope)
-            if progress_scope is not None and num is not None:
-                yield from update_progress(name=progress_scope, current=i + 1, done=i + 1 == num)
+            yield from nest_progress_wrapper(ensure_generator(plan()), nest_under)
+            if scope is not None:
+                yield from update_progress(name=scope, current=i + 1, done=i + 1 == num)
             try:
                 d = next(delay)
             except StopIteration as stop:

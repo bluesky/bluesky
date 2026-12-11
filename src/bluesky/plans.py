@@ -98,6 +98,10 @@ def count(
 
     md : dict, optional
         metadata
+    progress_scope : str, optional
+        the name to use for progress updates for this count. Ignored if
+        ``num`` is None, since counting until canceled has no target to report
+        progress towards.
     parent_progress_scope : str, optional
         name of a parent progress scope to nest under
     progress_units : str, optional

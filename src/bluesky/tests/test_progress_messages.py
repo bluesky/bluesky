@@ -1,4 +1,5 @@
 import io
+import itertools
 import sys
 import time
 
@@ -712,6 +713,24 @@ def test_repeat_nests_parentless_scopes_under_its_scope(RE, hw):
     parents = {(m.kwargs["name"], m.kwargs["parent"]) for m in msgs if m.command == "declare_progress"}
     assert parents == {("experiment", None), ("repeats", "experiment"), ("other", "repeats"), ("scan", "other")}
     assert RE._progress_scopes == {}
+
+
+def test_repeat_until_canceled_declares_no_scope():
+    """With num=None there is no target, so repeat() declares no scope of its own
+    and nests the repeated plan's scopes under parent_progress_scope instead."""
+
+    def inner():
+        yield from bps.declare_progress("inner")
+        yield from bps.update_progress("inner", done=True)
+
+    plan = bps.repeat(inner, num=None, progress_scope="repeats", parent_progress_scope="experiment")
+    msgs = list(itertools.islice(plan, 20))
+    plan.close()
+
+    declares = [m for m in msgs if m.command == "declare_progress"]
+    assert len(declares) > 1  # several repetitions were generated
+    assert all((m.kwargs["name"], m.kwargs["parent"]) == ("inner", "experiment") for m in declares)
+    assert not any(m.kwargs.get("name") == "repeats" for m in msgs if m.command == "update_progress")
 
 
 def test_repeat_without_scope_leaves_declarations_alone(RE):
