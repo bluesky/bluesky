@@ -596,14 +596,13 @@ def _scan_1d(
     @bpp.run_decorator(md=_md)
     def inner_scan():
         if progress_scope is not None:
-            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
-            yield from bps.update_progress(progress_scope, current=0, initial=0, target=num, unit=progress_units)
+            yield from bps.declare_progress(
+                name=progress_scope, parent=parent_progress_scope, initial=0, target=num, unit=progress_units
+            )
         for i, step in enumerate(steps):
             yield from per_step(detectors, motor, step)
             if progress_scope is not None:
-                yield from bps.update_progress(
-                    progress_scope, current=i + 1, initial=0, target=num, unit=progress_units
-                )
+                yield from bps.update_progress(progress_scope, current=i + 1)
         if progress_scope is not None:
             yield from bps.update_progress(progress_scope, done=True)
 
@@ -752,14 +751,13 @@ def log_scan(
         if predeclare:
             yield from bps.declare_stream(motor, *detectors, name="primary")
         if progress_scope is not None:
-            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
-            yield from bps.update_progress(progress_scope, current=0, initial=0, target=num, unit=progress_units)
+            yield from bps.declare_progress(
+                name=progress_scope, parent=parent_progress_scope, initial=0, target=num, unit=progress_units
+            )
         for i, step in enumerate(steps):
             yield from per_step(detectors, motor, step)
             if progress_scope is not None:
-                yield from bps.update_progress(
-                    progress_scope, current=i + 1, initial=0, target=num, unit=progress_units
-                )
+                yield from bps.update_progress(progress_scope, current=i + 1)
         if progress_scope is not None:
             yield from bps.update_progress(progress_scope, done=True)
 
@@ -923,7 +921,9 @@ def adaptive_scan(
         if BLUESKY_PREDECLARE:
             yield from bps.declare_stream(*devices, name="primary")
         if progress_scope is not None:
-            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
+            yield from bps.declare_progress(
+                name=progress_scope, parent=parent_progress_scope, initial=start, target=stop, unit=progress_units
+            )
         while next_pos * direction_sign < stop * direction_sign:
             yield Msg("checkpoint")
             yield from bps.mv(motor, next_pos)
@@ -942,12 +942,7 @@ def adaptive_scan(
                     target_field_found = True
             yield Msg("save")
             if progress_scope is not None:
-                yield from bps.update_progress(
-                    progress_scope,
-                    current=next_pos,
-                    initial=start,
-                    target=stop,
-                )
+                yield from bps.update_progress(progress_scope, current=next_pos)
             if not target_field_found:
                 raise ValueError(
                     f"target_field {target_field!r} was not found in the readings of any of the "
@@ -1180,8 +1175,8 @@ def tune_centroid(
             yield from bps.declare_stream(motor, *detectors, name="primary")  # type: ignore
 
         if progress_scope is not None:
-            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
-            yield from bps.update_progress(progress_scope, fraction=0.0, unit=progress_units)
+            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope, unit=progress_units)
+            yield from bps.update_progress(progress_scope, fraction=0.0)
 
         # tune_centroid converges by shrinking the step each pass until it
         # reaches min_step, so progress is the fraction of that shrink (on a
@@ -1203,9 +1198,7 @@ def tune_centroid(
             if progress_scope is not None and total_reduction > 0:
                 completed = np.log(initial_step / abs(step))
                 frac = (completed + min(points_in_pass / num, 1.0) * np.log(step_factor)) / total_reduction
-                yield from bps.update_progress(
-                    progress_scope, fraction=float(np.clip(frac, 0.0, 1.0)), unit=progress_units
-                )
+                yield from bps.update_progress(progress_scope, fraction=float(np.clip(frac, 0.0, 1.0)))
 
             next_pos += step
             in_range = min(start, stop) <= next_pos <= max(start, stop)
@@ -1410,13 +1403,7 @@ def scan_nd(
             dim_pos = (remaining // suffix) % count
             # The dimension only ticks over once all faster dimensions complete
             ticked = flat_index % suffix == 0 or dim_i == len(dim_list) - 1
-            yield from bps.update_progress(
-                f"{progress_scope}/{name}",
-                current=dim_pos + 1 if ticked else dim_pos,
-                initial=0,
-                target=count,
-                unit=progress_units,
-            )
+            yield from bps.update_progress(f"{progress_scope}/{name}", current=dim_pos + 1 if ticked else dim_pos)
 
     @bpp.stage_decorator(list(detectors) + motors)
     @bpp.run_decorator(md=_md)
@@ -1424,21 +1411,21 @@ def scan_nd(
         if predeclare:
             yield from bps.declare_stream(*motors, *detectors, name="primary")
         if progress_scope is not None:
-            yield from bps.declare_progress(name=progress_scope, parent=parent_progress_scope)
-            yield from bps.update_progress(
-                progress_scope, current=0, initial=0, target=num_steps, unit=progress_units
+            yield from bps.declare_progress(
+                name=progress_scope, parent=parent_progress_scope, initial=0, target=num_steps, unit=progress_units
             )
             for name, count in dim_list:
-                yield from bps.declare_progress(name=f"{progress_scope}/{name}", parent=progress_scope)
-                yield from bps.update_progress(
-                    f"{progress_scope}/{name}", current=0, initial=0, target=count, unit=progress_units
+                yield from bps.declare_progress(
+                    name=f"{progress_scope}/{name}",
+                    parent=progress_scope,
+                    initial=0,
+                    target=count,
+                    unit=progress_units,
                 )
         for i, step in enumerate(cycler):
             yield from per_step(detectors, step, pos_cache)
             if progress_scope is not None:
-                yield from bps.update_progress(
-                    progress_scope, current=i + 1, initial=0, target=num_steps, unit=progress_units
-                )
+                yield from bps.update_progress(progress_scope, current=i + 1)
                 yield from _update_dim_progress(i + 1)
         if progress_scope is not None:
             for name, _ in reversed(dim_list):

@@ -2224,25 +2224,23 @@ def repeat(
 
     def repeated_plan():
         if progress_scope is not None:
-            yield from declare_progress(progress_scope, parent=parent_progress_scope)
             if num is not None:
-                yield from update_progress(
-                    progress_scope, current=0, initial=0, target=num, precision=0, unit=progress_units
+                yield from declare_progress(
+                    progress_scope,
+                    parent=parent_progress_scope,
+                    initial=0,
+                    target=num,
+                    precision=0,
+                    unit=progress_units,
                 )
+            else:
+                yield from declare_progress(progress_scope, parent=parent_progress_scope, unit=progress_units)
         for i in iterator:
             now = time.time()  # Intercept the flow in its earliest moment.
             yield Msg("checkpoint")
             yield from nest_progress_wrapper(ensure_generator(plan()), progress_scope)
             if progress_scope is not None and num is not None:
-                yield from update_progress(
-                    name=progress_scope,
-                    current=i + 1,
-                    target=num,
-                    initial=0,
-                    done=i + 1 == num,
-                    precision=0,
-                    unit=progress_units,
-                )
+                yield from update_progress(name=progress_scope, current=i + 1, done=i + 1 == num)
             try:
                 d = next(delay)
             except StopIteration as stop:

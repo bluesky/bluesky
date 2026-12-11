@@ -306,12 +306,12 @@ def test_scan_emits_progress_messages(RE, hw):
     assert len(declares) == 1
     assert declares[0].kwargs["name"] == "scan"
     assert declares[0].kwargs["parent"] is None
+    # The scale is declared once; the declaration reports the initial 0%.
+    assert (declares[0].kwargs["initial"], declares[0].kwargs["target"]) == (0, 5)
 
     steps = [m for m in updates if not m.kwargs.get("done")]
-    assert len(steps) == 6  # initial 0% + 5 points
-    assert steps[0].kwargs["current"] == 0
-    assert steps[-1].kwargs["current"] == 5
-    assert steps[-1].kwargs["target"] == 5
+    assert [m.kwargs["current"] for m in steps] == [1, 2, 3, 4, 5]
+    assert all(m.kwargs["target"] is None for m in steps)
     assert updates[-1].kwargs["done"] is True
 
 
@@ -338,11 +338,10 @@ def test_grid_scan_emits_progress_messages(RE, hw):
     updates = [m for m in msgs if m.command == "update_progress"]
     assert len(declares) == 1
     assert declares[0].kwargs["name"] == "grid"
+    assert (declares[0].kwargs["initial"], declares[0].kwargs["target"]) == (0, 6)
 
     steps = [m for m in updates if not m.kwargs.get("done")]
-    assert len(steps) == 7  # initial 0% + (2 x 3 grid)
-    assert steps[0].kwargs["current"] == 0
-    assert steps[-1].kwargs["target"] == 6
+    assert [m.kwargs["current"] for m in steps] == [1, 2, 3, 4, 5, 6]  # 2 x 3 grid
     assert updates[-1].kwargs["done"] is True
 
 
@@ -370,11 +369,11 @@ def test_grid_scan_per_dim_progress_positions(RE, hw):
     outer = [m.kwargs["current"] for m in updates if m.kwargs["name"] == f"grid/{hw.motor1.name}"]
     inner = [m.kwargs["current"] for m in updates if m.kwargs["name"] == f"grid/{hw.motor2.name}"]
 
-    # Leading 0 is the initial 0% setup update for each axis.
+    # Each axis starts at 0 through its declaration, so updates begin at the first point.
     # Inner axis cycles 1,2,3 per outer step; outer axis ticks over after each
     # full inner sweep. A one-based decomposition would shift the inner sequence.
-    assert inner == [0, 1, 2, 3, 1, 2, 3]
-    assert outer == [0, 0, 0, 1, 1, 1, 2]
+    assert inner == [1, 2, 3, 1, 2, 3]
+    assert outer == [0, 0, 1, 1, 1, 2]
 
 
 @pytest.mark.parametrize("snake_axes", [False, True])
@@ -398,8 +397,8 @@ def test_list_grid_scan_per_dim_progress_positions(RE, hw, snake_axes):
     updates = [m for m in msgs if m.command == "update_progress" and not m.kwargs.get("done")]
     outer = [m.kwargs["current"] for m in updates if m.kwargs["name"] == f"grid/{hw.motor1.name}"]
     inner = [m.kwargs["current"] for m in updates if m.kwargs["name"] == f"grid/{hw.motor2.name}"]
-    assert inner == [0, 1, 2, 3, 1, 2, 3]
-    assert outer == [0, 0, 0, 1, 1, 1, 2]
+    assert inner == [1, 2, 3, 1, 2, 3]
+    assert outer == [0, 0, 1, 1, 1, 2]
 
 
 def test_grid_scan_per_dim_progress_1d_per_step(RE, hw):
@@ -512,11 +511,9 @@ def test_count_emits_progress_messages(RE, hw):
     updates = [m for m in msgs if m.command == "update_progress"]
     assert len(declares) == 1
     assert declares[0].kwargs["name"] == "count"
+    assert (declares[0].kwargs["initial"], declares[0].kwargs["target"]) == (0, 3)
 
-    assert len(updates) == 4  # initial 0% + 3 points
-    assert updates[0].kwargs["current"] == 0
-    assert updates[-1].kwargs["current"] == 3
-    assert updates[-1].kwargs["target"] == 3
+    assert [m.kwargs["current"] for m in updates] == [1, 2, 3]
     assert updates[-1].kwargs["done"] is True
 
 
@@ -538,7 +535,9 @@ def test_tune_centroid_emits_progress_messages(RE, hw):
     assert all(0.0 <= f <= 1.0 for f in fractions)
     assert all(b >= a for a, b in zip(fractions, fractions[1:]))
     assert fractions[-1] == pytest.approx(1.0)
-    assert all(m.kwargs["unit"] == "step" for m in steps)
+    # The unit is declared once rather than repeated on every update.
+    assert declares[0].kwargs["unit"] == "step"
+    assert all(m.kwargs["unit"] is None for m in steps)
 
     dones = [m for m in updates if m.kwargs.get("done")]
     assert len(dones) == 1
@@ -614,12 +613,17 @@ def test_update_progress_replayed_on_resume(RE):
 
 def test_builtin_plans_progress_units(RE, hw):
     """progress_units sets the unit of every update; count defaults to count, scans to step."""
-    msgs = []
-    RE.msg_hook = lambda msg: msgs.append(msg)
+    seen: set[str] = set()
+
+    def progress_hook(statuses):
+        for status in statuses or []:
+            status.watch(lambda **kw: seen.add(kw["unit"]))
+
+    RE.progress_hook = progress_hook
 
     def units():
-        found = {m.kwargs["unit"] for m in msgs if m.command == "update_progress" and not m.kwargs.get("done")}
-        msgs.clear()
+        found = set(seen)
+        seen.clear()
         return found
 
     RE(bp.count([hw.det], num=2, progress_scope="count"))
@@ -643,6 +647,8 @@ def test_builtin_plans_progress_units(RE, hw):
         )
     )
     assert units() == {"point"}
+    RE(bp.adaptive_scan([hw.det], "det", hw.motor, -1, 1, 0.5, 1, 0.1, True, progress_scope="adaptive"))
+    assert units() == {"step"}
 
 
 def test_update_progress_replay_shows_rewind(RE):
