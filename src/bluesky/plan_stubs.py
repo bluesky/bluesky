@@ -1161,6 +1161,10 @@ def collect_all(
     # Only collectable objects should be passed in
     objs = [check_supports(arg, Collectable) for arg in args]
 
+    # If none of the provided flyers are collectable, do nothing.
+    if len(objs) == 0:
+        return None
+
     # If we provide a stream name, attempt to collect all objects with that stream name.
     # This is only supported if all the objects support the WritesStreamAssets protocol,
     # so check for that. If not all objects support the protocol, fall back to collecting
