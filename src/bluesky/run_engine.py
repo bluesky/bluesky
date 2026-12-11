@@ -3136,7 +3136,12 @@ def call_in_bluesky_event_loop(coro: typing.Awaitable[T], timeout: float | None 
         coro,  # type: ignore
         loop=_bluesky_event_loop,
     )
-    return fut.result(timeout=timeout)
+    try:
+        return fut.result(timeout=timeout)
+    finally:
+        # Break the frame -> fut -> exception -> traceback -> frame cycle so the
+        # caller's locals are freed by reference counting if this raises.
+        del fut
 
 
 def autoawait_in_bluesky_event_loop(ip=None):
