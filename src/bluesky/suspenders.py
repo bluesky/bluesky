@@ -3,13 +3,13 @@ import operator
 import threading
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable, Iterable
-from concurrent.futures import Future
 from datetime import datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeAlias, TypeVar, cast
 from warnings import warn
 
 from bluesky.protocols import Reading, Subscribable
+from bluesky.run_engine import _call_in_loop
 from bluesky.utils import Msg
 
 if TYPE_CHECKING:
@@ -159,16 +159,10 @@ class SuspenderBase(ABC, Generic[T]):
             func()
             return
 
-        future: Future[object] = Future()
+        async def call():
+            func()
 
-        def call() -> None:
-            try:
-                future.set_result(func())
-            except BaseException as exc:
-                future.set_exception(exc)
-
-        RE._loop.call_soon_threadsafe(call)
-        future.result(timeout=SUBSCRIPTION_TIMEOUT)
+        _call_in_loop(call(), RE._loop, SUBSCRIPTION_TIMEOUT)
 
     def remove(self) -> None:
         """Disable the suspender
