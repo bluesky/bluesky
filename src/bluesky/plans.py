@@ -22,7 +22,7 @@ except ImportError:
 from . import plan_patterns, utils
 from . import plan_stubs as bps
 from . import preprocessors as bpp
-from .protocols import Collectable, Flyable, Movable, NamedMovable, Readable
+from .protocols import Flyable, Movable, NamedMovable, Readable
 from .utils import (
     CustomPlanMetadata,
     Msg,
@@ -71,6 +71,7 @@ def count(
     *,
     per_shot: PerShot | None = None,
     md: CustomPlanMetadata | None = None,
+    delay_after_completion: bool = False,
 ) -> MsgGenerator[str]:
     """
     Take one or more readings from detectors.
@@ -94,6 +95,10 @@ def count(
 
     md : dict, optional
         metadata
+    delay_after_completion : bool, optional
+        If False (default), ``delay`` is the time from the start of one reading
+        to the start of the next, so the time each reading takes is subtracted
+        from it. If True, the full ``delay`` is slept after each reading.
 
     Notes
     -----
@@ -109,10 +114,15 @@ def count(
         "detectors": [det.name for det in detectors],
         "num_points": num,
         "num_intervals": num_intervals,
+        "shape": None if num is None else (num,),
         "plan_args": {"detectors": list(map(repr, detectors)), "num": num, "delay": delay},
         "plan_name": "count",
         "hints": {},
     }
+    # Only meaningful when there is a delay between more than one reading.
+    has_delay = isinstance(delay, Iterable) or delay != 0
+    if (num is None or num > 1) and has_delay:
+        _md["plan_args"]["delay_after_completion"] = delay_after_completion  # type: ignore
     _md.update(md or {})
     _md["hints"].setdefault("dimensions", [(("time",), "primary")])  # type: ignore
 
@@ -125,7 +135,14 @@ def count(
     def inner_count() -> MsgGenerator[str]:
         if predeclare:
             yield from bps.declare_stream(*detectors, name="primary")
-        return (yield from bps.repeat(partial(msg_per_step, detectors), num=num, delay=delay))
+        return (
+            yield from bps.repeat(
+                partial(msg_per_step, detectors),
+                num=num,
+                delay=delay,
+                delay_after_completion=delay_after_completion,
+            )
+        )
 
     return (yield from inner_count())
 
@@ -207,6 +224,7 @@ def list_scan(
         "motors": motor_names,
         "num_points": length,
         "num_intervals": num_intervals,
+        "shape": (length,),
         "plan_args": {"detectors": list(map(repr, detectors)), "args": md_args, "per_step": repr(per_step)},
         "plan_name": "list_scan",
         "plan_pattern": "inner_list_product",
@@ -334,12 +352,14 @@ def list_grid_scan(
     md_args = []
     motor_names = []
     motors = []
+    shape = []
     for i, (motor, pos_list) in enumerate(partition(2, args)):  # noqa: B007
         md_args.extend([repr(motor), pos_list])
         motor_names.append(motor.name)
         motors.append(motor)
+        shape.append(len(pos_list))
     _md = {
-        "shape": tuple(len(pos_list) for motor, pos_list in partition(2, args)),
+        "shape": tuple(shape),
         "extents": tuple([min(pos_list), max(pos_list)] for motor, pos_list in partition(2, args)),
         "snake_axes": repr(snake_axes),
         "plan_args": {"detectors": list(map(repr, detectors)), "args": md_args, "per_step": repr(per_step)},
@@ -464,6 +484,7 @@ def _scan_1d(
         "motors": [motor.name],
         "num_points": num,
         "num_intervals": num - 1,
+        "shape": (num,),
         "plan_args": {
             "detectors": list(map(repr, detectors)),
             "num": num,
@@ -554,8 +575,8 @@ def log_scan(
     stop: float,
     num: int,
     *,
-    per_step=None,
-    md=None,
+    per_step: PerStep | None = None,
+    md: CustomPlanMetadata | None = None,
 ) -> MsgGenerator[str]:
     """
     Scan over one variable in log-spaced steps.
@@ -588,6 +609,7 @@ def log_scan(
         "motors": [motor.name],
         "num_points": num,
         "num_intervals": num - 1,
+        "shape": (num,),
         "plan_args": {
             "detectors": list(map(repr, detectors)),
             "num": num,
@@ -1065,6 +1087,14 @@ def scan_nd(
     :func:`bluesky.plans.inner_product_scan`
     :func:`bluesky.plans.grid_scan`
 
+    Notes
+    -----
+    The ``"shape"`` metadata defaults to ``(len(cycler),)``, i.e. the scan is
+    treated as one-dimensional, because a cycler alone does not describe how
+    its points are arranged. Plans that know the shape of the scan (such as
+    :func:`bluesky.plans.grid_scan`) override this by passing ``"shape"`` in
+    ``md``, as can users.
+
     Examples
     --------
     >>> from cycler import cycler
@@ -1077,6 +1107,7 @@ def scan_nd(
         "motors": [motor.name for motor in cycler.keys],
         "num_points": len(cycler),
         "num_intervals": len(cycler) - 1,
+        "shape": (len(cycler),),
         "plan_args": {
             "detectors": list(map(repr, detectors)),
             "cycler": repr(cycler),
@@ -1271,6 +1302,7 @@ def scan(
             "args": md_args,
             "per_step": repr(per_step),
         },
+        "shape": (num,),
         "plan_name": "scan",
         "plan_pattern": "inner_product",
         "plan_pattern_module": plan_patterns.__name__,
@@ -1308,7 +1340,7 @@ def scan(
 
 def grid_scan(
     detectors: Sequence[Readable],
-    *args,
+    *args: Movable | float | int,
     snake_axes: Iterable | bool | None = None,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
@@ -1559,7 +1591,7 @@ def relative_inner_product_scan(  # type: ignore
 def rel_scan(
     detectors: Sequence[Readable],
     *args: Movable | Any,
-    num=None,
+    num: int | None = None,
     per_step: PerStep | None = None,
     md: CustomPlanMetadata | None = None,
 ) -> MsgGenerator[str]:
@@ -2323,6 +2355,7 @@ def fly(
     md: CustomPlanMetadata | None = None,
     collect_flush_period: float | None = None,
     stream_name: str | None = None,
+    collect: bool = False,
     watch: Sequence[str] = (),
 ) -> MsgGenerator[str]:
     """
@@ -2332,12 +2365,16 @@ def fly(
     ----------
     flyers : collection
         objects that support the flyer interface
-    md : dict, optional
-        metadata
+    md : CustomPlanMetadata, optional
+        Additional metadata to include in the run start document
     collect_flush_period : float, optional
         If set, will use `collect_while_completing` with the given flush period
     stream_name : str, optional
         If set, will declare a stream with the given name for all flyers
+    collect : bool, optional
+        If set, declare the stream from the flyers' `describe_collect`
+        rather than `describe`. Only used if `stream_name` is set.
+        Default is `False`.
     watch: set of watch groups, optional
         Additional groups to monitor while collecting from flyers.
         Will only be used if `collect_flush_period` is set.
@@ -2345,38 +2382,25 @@ def fly(
     Yields
     ------
     msg : Msg
-        'kickoff', 'wait', 'complete, 'wait', 'collect' messages
+        bluesky messages for opening/closing run, optionally declaring stream, and controlling flyers
 
     See Also
     --------
     :func:`bluesky.preprocessors.fly_during_wrapper`
     :func:`bluesky.preprocessors.fly_during_decorator`
     """
-    uid = yield from bps.open_run(md)
 
-    # Extract list of collectable detectors from flyers
-    dets = [flyer for flyer in flyers if isinstance(flyer, Collectable)]
-
-    # If provided, attempt to declare single stream for all collectable detectors
-    # note that if set, all detectors must produce the same number of events.
-    if stream_name is not None:
-        yield from bps.declare_stream(*dets, name=stream_name)
-
-    # Kickoff all flyers
-    yield from bps.kickoff_all(*flyers, wait=True)
-
-    # If flush period given, collect while completing.
-    if collect_flush_period is not None:
-        yield from bps.collect_while_completing(
-            flyers, dets, flush_period=collect_flush_period, stream_name=stream_name, watch=watch
+    @bpp.run_decorator(md=md)
+    def _inner():
+        yield from bps.fly_stub(
+            flyers,
+            collect_flush_period=collect_flush_period,
+            stream_name=stream_name,
+            collect=collect,
+            watch=watch,
         )
-    else:
-        # Otherwise, wait for all flyers to complete before collecting.
-        yield from bps.complete_all(*flyers, wait=True)
-        yield from bps.collect_all(*dets, name=stream_name)
 
-    yield from bps.close_run()
-    return uid
+    return (yield from _inner())
 
 
 def x2x_scan(

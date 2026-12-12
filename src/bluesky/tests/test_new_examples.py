@@ -7,12 +7,14 @@ from unittest.mock import Mock
 
 import pytest
 from event_model.documents.event_descriptor import DataKey
+from ophyd.sim import NullStatus
 
 import bluesky.plans as bp
 from bluesky import Msg, RunEngineInterrupted
 from bluesky.plan_stubs import (
     abs_set,
     caching_repeater,
+    check_value,
     checkpoint,
     clear_checkpoint,
     close_run,
@@ -24,6 +26,7 @@ from bluesky.plan_stubs import (
     execute,
     install_suspender,
     kickoff,
+    loc,
     locate,
     monitor,
     mv,
@@ -85,13 +88,9 @@ from bluesky.utils import IllegalMessageSequence, all_safe_rewind
         (save, (), {}, [Msg("save")]),
         (drop, (), {}, [Msg("drop")]),
         (read, ("det",), {}, [Msg("read", "det")]),
-        (locate, (), {}, [Msg("locate", squeeze=True)]),
-        (
-            locate,
-            ("foo",),
-            {"squeeze": False},
-            [Msg("locate", "foo", squeeze=False)],
-        ),
+        (locate, ("foo",), {}, [Msg("locate", "foo")]),
+        (locate, ("foo", "bar"), {}, [Msg("locate", "foo", "bar")]),
+        (loc, ("foo",), {}, [Msg("locate", "foo")]),
         (monitor, ("foo",), {}, [Msg("monitor", "foo", name=None)]),
         (monitor, ("foo",), {"name": "c"}, [Msg("monitor", "foo", name="c")]),
         (unmonitor, ("foo",), {}, [Msg("unmonitor", "foo")]),
@@ -259,20 +258,149 @@ def test_locatable_message_multiple_objects(RE, hw):
     two = AsyncLocatable()
 
     def multi_rd():
-        rds.append((yield Msg("locate", one, squeeze=False)))
+        rds.append((yield Msg("locate", one)))
         rds.append((yield Msg("locate", two)))
         rds.append((yield Msg("locate", one, two)))
         rds.append((yield Msg("locate", one)))
 
     RE(multi_rd())
     assert rds == [
-        [dict(setpoint=1.0, readback=1.0)],  # noqa: C408
+        dict(setpoint=1.0, readback=1.0),  # noqa: C408
         dict(setpoint=2.0, readback=2.0),  # noqa: C408
         # Check they happened at the same time, so have the same value
         [dict(setpoint=3.0, readback=3.0), dict(setpoint=3.0, readback=3.0)],  # noqa: C408
         # And now it will skip one as they both incremented above
         dict(setpoint=5.0, readback=5.0),  # noqa: C408
     ]
+
+
+class UncheckedAxis:
+    def __init__(self, name: str, position: float, calls: list) -> None:
+        self.name = name
+        self.parent = None
+        self.position = position
+        self.calls = calls
+
+    def set(self, value: float) -> NullStatus:
+        self.calls.append(("set", value))
+        self.position = value
+        return NullStatus()
+
+    def locate(self) -> Location[float]:
+        return {"setpoint": self.position, "readback": self.position}
+
+
+class CheckedAxis(UncheckedAxis):
+    def check_value(self, value: float) -> None:
+        self.calls.append(("check", value))
+        if not 0 <= value <= 10:
+            raise ValueError(f"{value} is outside the limits of {self.name}")
+
+
+def test_check_value_then_move(RE):
+    """Check the value on the device before a following mv sets it."""
+    calls = []
+    x = CheckedAxis("x", 0.0, calls)
+
+    def plan():
+        yield from check_value(x, 3.0)
+        yield from mv(x, 3.0)
+
+    RE(plan())
+    assert calls == [("check", 3.0), ("set", 3.0)]
+
+
+def test_check_value_rejects_value_without_moving(RE):
+    """Raise the device's error and stop the plan before it moves."""
+    calls = []
+    x = CheckedAxis("x", 0.0, calls)
+
+    def plan():
+        yield from check_value(x, 20.0)
+        yield from mv(x, 20.0)
+
+    with pytest.raises(ValueError, match="outside the limits"):
+        RE(plan())
+    assert calls == [("check", 20.0)]
+    assert x.position == 0.0
+
+
+def test_check_value_rejects_device_without_check_value(RE):
+    """Fail on a device that does not implement check_value."""
+    with pytest.raises(AssertionError, match="Checkable"):
+        RE(check_value(UncheckedAxis("x", 0.0, []), 3.0))
+
+
+class UnnamedAxis:
+    def __init__(self, value: float) -> None:
+        self.value = value
+
+    def set(self, value: float) -> NullStatus:
+        self.value = value
+        return NullStatus()
+
+    def locate(self) -> Location[float]:
+        return {"setpoint": self.value, "readback": self.value}
+
+
+class Axis(UnnamedAxis):
+    def __init__(self, name: str, value: float) -> None:
+        super().__init__(value)
+        self.name = name
+
+
+def test_loc_and_locate(RE):
+    """Return one location from loc and a location per name from locate."""
+    x, y = Axis("x", 1.0), Axis("y", 2.0)
+    results = []
+
+    def plan():
+        results.append((yield from loc(x)))
+        results.append((yield from locate(x)))
+        results.append((yield from locate(x, y)))
+
+    RE(plan())
+    assert results == [
+        {"setpoint": 1.0, "readback": 1.0},
+        {"x": {"setpoint": 1.0, "readback": 1.0}},
+        {"x": {"setpoint": 1.0, "readback": 1.0}, "y": {"setpoint": 2.0, "readback": 2.0}},
+    ]
+
+
+def test_locate_rejects_duplicate_names(RE):
+    """Raise ValueError when two located objects have the same name."""
+    with pytest.raises(ValueError, match="unique names"):
+        RE(locate(Axis("x", 1.0), Axis("x", 2.0)))
+
+
+def test_locate_rejects_unnamed_object(RE):
+    """Raise TypeError when a located object has no name."""
+    with pytest.raises(TypeError, match="no name"):
+        RE(locate(UnnamedAxis(1.0)))
+
+
+def test_locate_warns_on_squeeze(RE):
+    """Warn that squeeze is ignored and still return locations by name."""
+    results = []
+
+    def plan():
+        results.append((yield from locate(Axis("x", 1.0), squeeze=True)))
+
+    with pytest.warns(UserWarning, match="ignores squeeze"):
+        RE(plan())
+    assert results == [{"x": {"setpoint": 1.0, "readback": 1.0}}]
+
+
+def test_locate_message_warns_on_squeeze(RE):
+    """Warn that the locate message ignores squeeze and return one location."""
+    results = []
+
+    def plan():
+        results.append((yield Msg("locate", Axis("x", 1.0), squeeze=False)))
+
+    with pytest.warns(UserWarning, match="locate message ignores squeeze"):
+        RE(plan())
+    assert results == [{"setpoint": 1.0, "readback": 1.0}]
 
 
 def test_rd_locatable(RE, hw):
@@ -751,6 +879,63 @@ def test_repeat_using_RE(RE):
         yield Msg("close_run")
 
     RE(repeat(plan, 2))
+
+
+@pytest.fixture
+def fake_clock(monkeypatch):
+    """Replace the clock ``repeat`` reads; advance it with ``fake_clock.now += seconds``."""
+    clock = SimpleNamespace(now=1000.0)
+    clock.time = lambda: clock.now
+    monkeypatch.setattr("bluesky.plan_stubs.time", clock)
+    return clock
+
+
+def _plan_taking(clock, seconds):
+    def plan():
+        clock.now += seconds
+        yield Msg("null")
+
+    return plan
+
+
+def _sleeps(msgs):
+    return [msg.args[0] for msg in msgs if msg.command == "sleep"]
+
+
+def test_repeat_delay_subtracts_elapsed_time_by_default(fake_clock):
+    plan = _plan_taking(fake_clock, 0.2)
+    assert _sleeps(repeat(plan, num=2, delay=1.0)) == pytest.approx([0.8, 0.8])
+
+
+def test_repeat_delay_after_completion(fake_clock):
+    plan = _plan_taking(fake_clock, 0.2)
+    # A scalar delay is also applied after the last repetition; a list stops when it runs out.
+    assert _sleeps(repeat(plan, num=3, delay=1.0, delay_after_completion=True)) == [1.0, 1.0, 1.0]
+    assert _sleeps(repeat(plan, num=3, delay=[0.5, 0.25], delay_after_completion=True)) == [0.5, 0.25]
+    assert _sleeps(repeat(plan, num=2, delay=0.0, delay_after_completion=True)) == []
+
+
+def test_count_delay_after_completion(hw):
+    from bluesky.plans import count
+
+    msgs = count([hw.det], num=3, delay=0.1, delay_after_completion=True)
+    assert _sleeps(msgs) == [0.1, 0.1, 0.1]
+
+
+@pytest.mark.parametrize(
+    "num, delay, recorded",
+    [(3, 0.1, True), (None, 0.1, True), (3, [0.1, 0.1], True), (1, 0.1, False), (3, 0, False)],
+)
+def test_count_records_delay_after_completion(hw, num, delay, recorded):
+    from bluesky.plans import count
+
+    # The run metadata travels on the open_run message, so no need to run the plan.
+    open_run = next(
+        msg
+        for msg in count([hw.det], num=num, delay=delay, delay_after_completion=True)
+        if msg.command == "open_run"
+    )
+    assert ("delay_after_completion" in open_run.kwargs["plan_args"]) is recorded
 
 
 def test_trigger_and_read(hw):

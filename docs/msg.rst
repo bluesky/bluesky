@@ -103,7 +103,8 @@ directly, they should also never employ long blocking calls like
 ``RunEngine._sleep``, integrates with the RunEngine's event loop to sleep in a
 non-blocking way that allows for the RunEngine to stay responsive in the
 meantime --- watching for user interruptions and possibility collecting data
-asynchronously in the background.
+asynchronously in the background. A blocking call that cannot be avoided can
+run in a worker thread with :func:`~bluesky.plan_stubs.call_in_thread`.
 
 Other commands are used to control metadata and I/O. For example,
 ``Msg('open_run')`` and ``Msg('close_run')`` delineate the scope of one run.
@@ -187,6 +188,17 @@ set
 
 Tells a ``Mover`` object to move.  Currently this mimics the epics-like logic
 of immediate motion.
+
+check_value
++++++++++++
+
+Asks a ``Checkable`` object whether it accepts a value, without moving it.
+This calls ``obj.check_value(value)``, which raises an exception if the value
+is not acceptable.
+
+Expected message object is::
+
+    Msg('check_value', obj, value)
 
 stage and unstage
 +++++++++++++++++
@@ -403,7 +415,7 @@ Expected message object is::
 
     Msg('close_run', None, exit_status=None, reason=None)
 
-if *exit_stats* and *reason* are not provided, use the values
+if *exit_status* and *reason* are not provided, use the values
 stashed on the RE.
 
 

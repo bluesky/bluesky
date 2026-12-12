@@ -8,6 +8,34 @@ Unreleased
 Added
 -----
 
+- ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
+  thread, keeping the RunEngine's event loop free, and returns the function's
+  result to the plan.  The function is called once: a plan paused while it runs
+  waits for it on resume.
+
+Fixed
+-----
+
+- An Event Descriptor's ``hints`` only list fields that are among its
+  ``data_keys``.  A device hinting a field it did not describe produced a
+  descriptor whose hints named data that was never recorded.
+- ``bluesky.run_engine.call_in_bluesky_event_loop`` no longer keeps the
+  caller's local variables alive after the coroutine raises.  Previously a
+  reference cycle through the exception's traceback meant they were only
+  freed by Python's cycle collector, possibly later and on another thread.
+  ``RunEngine.request_pause``, ``RunEngine.resume`` and installing or removing
+  a suspender on a ``Subscribable`` signal had the same problem and are fixed
+  the same way.
+- A plan decorated with ``bluesky.utils.plan`` passes keyword arguments named
+  ``f`` or ``self`` through to the plan function instead of raising
+  ``TypeError``.
+
+v1.16.0 (2026-10-27)
+====================
+
+Added
+-----
+
 - Suspenders accept signals implementing ``bluesky.protocols.Subscribable``,
   such as ophyd-async signals, as well as ophyd ones.  ``install`` picks the
   subscription style from the signal.  For a ``Subscribable`` it subscribes,
@@ -18,6 +46,27 @@ Added
   signal also raises, rather than being silently ignored: that style has no
   event types, so a caller asking for one would otherwise get a suspender
   watching something else with nothing said.
+- ``bluesky.plan_stubs.check_value`` checks a value with
+  ``obj.check_value(value)`` through the new ``check_value`` message.
+
+  .. code-block:: python
+
+      yield from bps.check_value(motor, 5)
+      yield from bps.mv(motor, 5)
+
+- ``bluesky.plan_stubs.loc`` locates one object and returns its ``Location``.
+
+Removed
+-------
+
+- The ``squeeze`` parameter of ``bluesky.plan_stubs.locate`` has no effect and
+  raises a warning when passed.  Use ``bluesky.plan_stubs.loc`` to get a
+  single ``Location``.
+- The ``squeeze`` keyword of the ``locate`` message has been removed.  The RunEngine ignores
+  it with a warning, and returns a single ``Location`` for one object and a
+  list for several.
+
+- Unused Struct and StructMeta base and metaclass removed.
 
 Fixed
 -----
@@ -52,6 +101,15 @@ Fixed
 
 Changed
 -------
+
+- ``bluesky.plan_stubs.locate`` returns a mapping from each object's name to
+  its ``Location``, for one object or several.  Each object must have a
+  ``name``.
+
+  .. code-block:: python
+
+      locations = yield from bps.locate(x, y)
+      locations["x"]["readback"]
 
 - Suspender justification messages report the last value the suspender was
   called back with, rather than calling ``signal.get()`` when the message is

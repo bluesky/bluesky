@@ -231,7 +231,7 @@ class RunBundler:
 
             Msg('close_run', None, exit_status=None, reason=None)
 
-        if *exit_stats* and *reason* are not provided, use the values
+        if *exit_status* and *reason* are not provided, use the values
         stashed on the RE.
         """
         if not self.run_is_open:
@@ -279,6 +279,18 @@ class RunBundler:
 
         for obj, dks in objs_dks.items():
             maybe_update_hints(hints, obj)
+            obj_hints = hints.get(obj.name)
+            if obj_hints is not None and "fields" in obj_hints:
+                dropped = [f for f in obj_hints["fields"] if f not in dks]
+                if dropped:
+                    doc_logger.warning(
+                        "Device %r hints fields %r that are not in its data keys for stream %r; "
+                        "dropping them from the descriptor hints.",
+                        obj.name,
+                        dropped,
+                        desc_key,
+                    )
+                hints[obj.name] = {**obj_hints, "fields": [f for f in obj_hints["fields"] if f in dks]}
             # dks is an OrderedDict. Record that order as a list.
             object_keys[obj.name] = list(dks)
             for key in dks.keys():
@@ -812,7 +824,10 @@ class RunBundler:
             return isinstance(obj, dict) and {"dtype", "shape", "source"}.issubset(frozenset(obj.keys()))
 
         assert all(not is_data_key(value) for value in describe_collect.values()), (
-            "Single nested data keys should be pre-declared"
+            "Single nested data keys should be pre-declared: describe_collect() of "
+            f"{collect_object.name!r} returns the data keys of one stream, so declare that "
+            "stream before collecting, with declare_stream(..., name=..., collect=True) "
+            "or the stream_name and collect=True arguments of fly"
         )
 
         # Make sure you can't use identical data keys in multiple streams

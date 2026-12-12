@@ -477,10 +477,12 @@ Plans for interacting with hardware:
     rel_set
     mv
     mvr
+    check_value
     trigger
     read
     rd
     locate
+    loc
     stage
     unstage
     configure
@@ -523,6 +525,7 @@ Plans that control the RunEngine:
     remove_suspender
     wait
     wait_for
+    call_in_thread
     null
 
 Combinations of the above that are often convenient:

@@ -1,5 +1,5 @@
 import asyncio
-import concurrent
+import concurrent.futures
 import copy
 import functools
 import inspect
@@ -30,6 +30,7 @@ from bluesky._vendor.super_state_machine.machines import StateMachine
 from .bundlers import RunBundler, maybe_await
 from .log import ComposableLogAdapter, logger, msg_logger, state_logger
 from .protocols import (
+    Checkable,
     Executable,
     Flyable,
     Locatable,
@@ -178,7 +179,7 @@ class LoggingPropertyMachine(PropertyMachine):
         with obj._state_lock:
             super().__set__(obj, value)
         value = self.__get__(obj, own)
-        tags = {"old_state": old_value, "new_state": value, "RE": self}
+        tags = {"old_state": old_value, "new_state": value, "RE": obj}
 
         state_logger.info("Change state on %r from %r -> %r", obj, old_value, value, extra=tags)
         if obj.state_hook is not None:
@@ -560,6 +561,7 @@ class RunEngine:
             "input": self._input,
             "install_suspender": self._install_suspender,
             "remove_suspender": self._remove_suspender,
+            "check_value": self._check_value,
         }
 
         # public dispatcher for callbacks
@@ -827,9 +829,8 @@ class RunEngine:
         """
         if self.state == "panicked":
             raise RuntimeError("The RunEngine is panicked and cannot be recovered. You must restart bluesky.")
-        future = asyncio.run_coroutine_threadsafe(self._request_pause_coro(defer), loop=self.loop)
         # TODO add a timeout here?
-        return future.result()
+        return _call_in_loop(self._request_pause_coro(defer), self.loop)
 
     async def _request_pause_coro(self, defer=False):
         # We are pausing. Cancel any deferred pause previously requested.
@@ -1016,8 +1017,7 @@ class RunEngine:
         # Notify Devices of the resume in case they want to clean up.
         for obj in self._objs_seen:
             if isinstance(obj, Pausable):
-                fut = asyncio.run_coroutine_threadsafe(maybe_await(obj.resume()), self._loop)
-                fut.result()
+                _call_in_loop(maybe_await(obj.resume()), self.loop)
         plan_return = self._resume_task()
         if self._interrupted:
             raise RunEngineInterrupted(self.pause_msg) from None
@@ -1813,7 +1813,7 @@ class RunEngine:
             raise stashed_exception
         return plan_return
 
-    async def _wait_for(self, msg):
+    async def _wait_for(self, msg: Msg) -> list[asyncio.Future[typing.Any]]:
         """Instruct the RunEngine to wait for futures and return the resulting tasks.
 
         Expected message object is:
@@ -1914,7 +1914,7 @@ class RunEngine:
 
             Msg('close_run', None, exit_status=None, reason=None)
 
-        if *exit_stats* and *reason* are not provided, use the values
+        if *exit_status* and *reason* are not provided, use the values
         stashed on the RE.
         """
         # TODO extract this from the Msg
@@ -2041,17 +2041,22 @@ class RunEngine:
 
         Expected message object is:
 
-            Msg('locate', obj1, ..., objn, squeeze=True)
+            Msg('locate', obj1, ..., objn)
 
         If a single obj is passed, obj.locate() is returned. If multiple objs
         are passed, obj.locate() is called in parallel for all objs and a list
-        of the results returned. If squeeze is supplied and is False then it
-        will always return a list of results even with a single object.
+        of the results returned.
         """
+        if "squeeze" in msg.kwargs:
+            warn(  # noqa: B028
+                "The locate message ignores squeeze: one object returns a single "
+                "location and several objects return a list. squeeze will be removed "
+                "in a future version."
+            )
         objs = [check_supports(obj, Locatable) for obj in (msg.obj,) + msg.args]
         # actually _locate_ the objects
         coros = [maybe_await(obj.locate()) for obj in objs]
-        if len(coros) == 1 and msg.kwargs.get("squeeze", True):
+        if len(coros) == 1:
             return await coros[0]
         else:
             return list(await asyncio.gather(*coros))
@@ -2255,6 +2260,24 @@ class RunEngine:
         A no-op message, mainly for debugging and testing.
         """
         return type(self)
+
+    async def _check_value(self, msg: Msg) -> None:
+        """Check that a value is acceptable to a Checkable object.
+
+        Should be used before attempting a `set()` operation
+        with the given value.
+
+        Expected message object is:
+
+            Msg('check_value', obj, value)
+
+        where arguments are passed through to `obj.check_value(value)`.
+
+        If the value is not acceptable by the device,
+        it should raise a detailed exception with a rationale.
+        """
+        obj = check_supports(msg.obj, Checkable)
+        await maybe_await(obj.check_value(*msg.args, **msg.kwargs))
 
     @tracer.start_as_current_span(f"{_SPAN_NAME_PREFIX} set")
     async def _set(self, msg):
@@ -2850,7 +2873,7 @@ Your RunEngine is entering a paused state. These are your options for changing
 the state of the RunEngine:
 
 RE.resume()    Resume the plan.
-RE.abort()     Perform cleanup, then kill plan. Mark exit_stats='aborted'.
+RE.abort()     Perform cleanup, then kill plan. Mark exit_status='aborted'.
 RE.stop()      Perform cleanup, then kill plan. Mark exit_status='success'.
 RE.halt()      Emergency Stop: Do not perform cleanup --- just stop.
 """
@@ -2932,17 +2955,29 @@ def in_bluesky_event_loop() -> bool:
         return loop is _bluesky_event_loop
 
 
-def call_in_bluesky_event_loop(coro: typing.Awaitable[T], timeout: float | None = None) -> T:
-    if _bluesky_event_loop is None or not _bluesky_event_loop.is_running():
+def _call_in_loop(
+    coro: typing.Awaitable[T], loop: asyncio.AbstractEventLoop | None, timeout: float | None = None
+) -> T:
+    """Run ``coro`` on ``loop`` from another thread and wait for its result."""
+    if loop is None or not loop.is_running():
         # Quell "coroutine never awaited" warnings
         if iscoroutine(coro):
             coro.close()
         raise RuntimeError("Bluesky event loop not running")
     fut: concurrent.futures.Future = asyncio.run_coroutine_threadsafe(
         coro,  # type: ignore
-        loop=_bluesky_event_loop,
+        loop=loop,
     )
-    return fut.result(timeout=timeout)
+    try:
+        return fut.result(timeout=timeout)
+    finally:
+        # Break the frame -> fut -> exception -> traceback -> frame cycle so the
+        # caller's locals are freed by reference counting if this raises.
+        del fut
+
+
+def call_in_bluesky_event_loop(coro: typing.Awaitable[T], timeout: float | None = None) -> T:
+    return _call_in_loop(coro, _bluesky_event_loop, timeout)
 
 
 def autoawait_in_bluesky_event_loop(ip=None):

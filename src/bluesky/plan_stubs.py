@@ -1,12 +1,13 @@
+import asyncio
 import itertools
+import logging
 import operator
 import time
-import typing
 import uuid
 import warnings
 from collections.abc import Awaitable, Callable, Hashable, Iterable, Mapping, Sequence
 from functools import reduce
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 from cycler import cycler
 
@@ -23,10 +24,12 @@ from event_model import ComposeEvent
 from event_model.documents import EventDescriptor
 
 from .protocols import (
+    Checkable,
     Collectable,
     Configurable,
     Executable,
     Flyable,
+    HasName,
     Locatable,
     Location,
     Movable,
@@ -40,6 +43,7 @@ from .protocols import (
     StatusWithResult,
     Stoppable,
     T,
+    T_co,
     Triggerable,
     WritesStreamAssets,
     check_supports,
@@ -61,32 +65,38 @@ from .utils import (
     short_uid as _short_uid,
 )
 
+logger = logging.getLogger(__name__)
+
 #: Any plan function that takes a reading given a list of Readables
 TakeReading = Callable[[Sequence[Readable]], MsgGenerator[Mapping[str, Reading]]]
 
 
 @plan
 def declare_stream(
-    *objs: Readable, name: str, collect: bool = False
+    *objs: Readable[Any] | Collectable, name: str, collect: bool = False
 ) -> MsgGenerator[tuple[EventDescriptor, ComposeEvent]]:
     """
-    Bundle future readings into a new Event document.
+    Declare an event stream and emit its EventDescriptor.
 
     Parameters
     ----------
-    objs :
-        objects whose readings will be present in the stream
-    name : string, optional
-        name given to event stream, used for convenient identification
-        default is 'primary'
+    *objs : Readable[Any] | Collectable
+        Objects whose data keys make up the stream.
+    name : str
+        Name of the event stream.
     collect : bool, optional
-        collect as well as describe when declaring the stream
-        default is `False`
+        If True, take the data keys from ``describe_collect()`` instead of
+        ``describe()``. Default is False.
 
     Yields
     ------
     msg : Msg
-        Msg('create', name=name)
+        ``Msg('declare_stream', None, *objs, name=name, collect=collect)``
+
+    Returns
+    -------
+    descriptor : tuple[EventDescriptor, ComposeEvent]
+        The EventDescriptor of the stream and the factory for its Events.
 
     See Also
     --------
@@ -154,24 +164,24 @@ def drop() -> MsgGenerator[None]:
 
 
 @plan
-def read(*objs: Sequence[Readable[Any]]) -> MsgGenerator[Reading]:
+def read(*objs: Readable[Any]) -> MsgGenerator[Mapping[str, Reading[Any]]]:
     """
     Read from devices and add to the current bundle of readings.
 
     Parameters
     ----------
-    objs : Readable objects.
+    *objs : Readable[Any]
+        Objects to read.
 
     Yields
     ------
     msg : Msg
         ``Msg('read', *objs)``
 
-
     Returns
     -------
-    reading:
-        Reading object representing information recorded
+    reading : Mapping[str, Reading[Any]]
+        The reading of each data key, keyed by its name.
     """
 
     # If ``True`` then there will be one Msg per device, which means that
@@ -181,33 +191,79 @@ def read(*objs: Sequence[Readable[Any]]) -> MsgGenerator[Reading]:
         for obj in objs:
             partial_reading = yield Msg("read", obj)
             reading.update(partial_reading)
-        return cast(Reading, reading)
+        return reading
     else:
         return (yield Msg("read", *objs))
 
 
-@typing.overload
-def locate(obj: Locatable, squeeze: Literal[True] = True) -> Location: ...  # type: ignore[overload-overlap]
-@typing.overload
-def locate(*objs: Locatable, squeeze: bool = True) -> list[Location]: ...
 @plan
-def locate(*objs, squeeze=True):
+def locate(*objs: Locatable[Any], squeeze: bool | None = None) -> MsgGenerator[Mapping[str, Location[Any]]]:
     """
-    Locate some Movables and return their locations.
+    Locate some Movables in parallel and return their locations by name.
 
     Parameters
     ----------
-    obj : Device or Signal
-    sqeeze: bool
-        If True, return the result as a list.
-        If False, always return a list of retults even with a single object.
+    *objs : Locatable[Any]
+        One or more objects implementing the locate() method.
+        They must also have a ``name`` property.
+    squeeze : bool, optional
+        Ignored, with a warning. Use ``loc`` to get a single location.
 
     Yields
     ------
-     msg : Msg
-        ``Msg('locate', obj1, ..., objn, squeeze=True)``
+    msg : Msg
+        ``Msg('locate', obj1, ..., objn)``
+
+    Returns
+    -------
+    locations : Mapping[str, Location]
+        The location of each object, keyed by its name.
+
+    Raises
+    ------
+    TypeError
+        If an object has no ``name``.
+    ValueError
+        If two objects have the same name.
     """
-    return (yield Msg("locate", *objs, squeeze=squeeze))
+    if squeeze is not None:
+        warnings.warn(
+            "locate() ignores squeeze and always returns a mapping from name to location; "
+            "use loc() for a single location. squeeze will be removed in a future version.",
+            stacklevel=2,
+        )
+    locations = yield Msg("locate", *objs)
+    if locations is None:
+        # list-ify mode
+        return {}
+    if len(objs) == 1:
+        locations = [locations]
+    names = []
+    for obj in objs:
+        if not isinstance(obj, HasName):
+            raise TypeError(f"{obj!r} has no name to key its location by")
+        names.append(obj.name)
+    if len(set(names)) != len(names):
+        raise ValueError(f"Objects to locate must have unique names, got {names}")
+    return dict(zip(names, locations, strict=True))
+
+
+@plan
+def loc(obj: Locatable[T]) -> MsgGenerator[Location[T]]:
+    """
+    Locate a Movable and return its location.
+
+    Yields
+    ------
+    msg : Msg
+        ``Msg('locate', obj)``
+
+    Returns
+    -------
+    location : Location
+        Where the Movable was asked to move to and where it is now.
+    """
+    return (yield Msg("locate", obj))
 
 
 @plan
@@ -552,7 +608,7 @@ def rd(obj: Readable, *, default_value: Any = 0) -> MsgGenerator[Any]:
         return default_value
 
     if hint is not None:
-        return ret[hint]["value"]  # type: ignore
+        return ret[hint]["value"]
 
     # handle the no hint 1 field case
     try:
@@ -567,7 +623,7 @@ def rd(obj: Readable, *, default_value: Any = 0) -> MsgGenerator[Any]:
 
         raise ValueError(msg) from er
     else:
-        return data["value"]  # type: ignore
+        return data["value"]
 
 
 @plan
@@ -1157,6 +1213,26 @@ def collect_while_completing(
 
 
 @plan
+def check_value(obj: Checkable[T_co], value: T_co) -> MsgGenerator[None]:
+    """Check that a valid setpoint has been given.
+
+    Calls ``obj.check_value(value)``, routing the check
+    to the device implementation.
+
+    This plan should be used before calling ``set(value)``
+    to ensure that the value is acceptable for the device.
+
+    Parameters
+    ----------
+    obj : Checkable[T_co]
+        The object to check.
+    value : T_co
+        The value to check.
+    """
+    yield Msg("check_value", obj, value)
+
+
+@plan
 def configure(
     obj: Configurable,
     *args: Any,
@@ -1506,7 +1582,9 @@ def close_run(exit_status: str | None = None, reason: str | None = None) -> MsgG
 
 
 @plan
-def wait_for(futures: Iterable[Callable[[], Awaitable[Any]]], **kwargs: Any) -> MsgGenerator[tuple[Status, ...]]:
+def wait_for(
+    futures: Iterable[Callable[[], Awaitable[Any]]], **kwargs: Any
+) -> MsgGenerator[list[asyncio.Future[Any]]]:
     """
     Low-level: wait for a list of ``asyncio.Future`` objects to set (complete).
 
@@ -1527,6 +1605,83 @@ def wait_for(futures: Iterable[Callable[[], Awaitable[Any]]], **kwargs: Any) -> 
     :func:`bluesky.plan_stubs.wait`
     """
     return (yield Msg("wait_for", None, futures, **kwargs))
+
+
+@plan
+def call_in_thread(func: Callable[P, T], /, *args: P.args, **kwargs: P.kwargs) -> MsgGenerator[T]:
+    """
+    Call a blocking function in a worker thread and return its result.
+
+    Unlike calling ``func`` directly in a plan, this keeps the RunEngine's event
+    loop free while ``func`` runs. An exception raised by ``func`` is raised in
+    the plan.
+
+    ``func`` is called exactly once. If the plan is paused or suspended while
+    ``func`` runs, ``func`` keeps running, and on resume the plan waits for it
+    instead of calling it again. If the plan is aborted, stopped or halted,
+    ``func`` is not interrupted: it runs to completion in the background, and
+    the Python process cannot exit until it returns. Give long-running
+    functions their own timeout.
+
+    ``func`` runs outside the RunEngine's message stream: devices it moves are
+    not stopped on pause, abort or halt, statuses it creates are not tracked by
+    ``wait``, and values it reads are not recorded in documents.
+
+    Parameters
+    ----------
+    func : callable
+        blocking function to call
+    args :
+        passed to ``func``
+    kwargs :
+        passed to ``func``
+
+    Yields
+    ------
+    msg : Msg
+        ``Msg('wait_for', ...)``. The RunEngine starts ``func`` the first time it
+        processes this message; if a pause interrupts the wait, the message is
+        yielded again until ``func`` returns.
+
+    Returns
+    -------
+    result :
+        the return value of ``func``. If no RunEngine runs the plan (for example
+        ``list(plan)``), ``func`` is not called and this is ``None``.
+    """
+    task: asyncio.Task[T] | None = None
+
+    def call() -> T:
+        try:
+            return func(*args, **kwargs)
+        except StopIteration as exc:
+            # An asyncio future cannot hold StopIteration: before Python 3.12 the
+            # task never finishes, and from 3.12 asyncio raises this instead.
+            raise RuntimeError(f"{func!r} raised StopIteration") from exc
+
+    def start_or_wait() -> Awaitable[Any]:
+        # Called each time the RunEngine processes the wait_for below, including
+        # replays after a pause: start func only the first time.
+        nonlocal task
+        if task is None:
+            task = asyncio.create_task(asyncio.to_thread(call))
+        return asyncio.wait([task])
+
+    def log_failure(done: asyncio.Task[T]) -> None:
+        if not done.cancelled() and (exc := done.exception()) is not None:
+            logger.error("call_in_thread: %r failed after its plan ended", func, exc_info=exc)
+
+    try:
+        yield from wait_for([start_or_wait])
+        if task is None:  # list-ify mode: no RunEngine processed the message
+            return cast(T, None)
+        while not task.done():  # a pause interrupted the wait; wait again on resume
+            yield from wait_for([start_or_wait])
+        return task.result()
+    finally:
+        if task is not None and not task.done():
+            # The plan ended while func runs; nothing else will see it fail.
+            task.add_done_callback(log_failure)
 
 
 @plan
@@ -1852,6 +2007,8 @@ def repeat(
     plan: Callable[[], MsgGenerator],
     num: int | None = 1,
     delay: ScalarOrIterableFloat = 0.0,
+    *,
+    delay_after_completion: bool = False,
 ) -> MsgGenerator[Any]:
     """
     Repeat a plan num times with delay and checkpoint between each repeat.
@@ -1871,6 +2028,11 @@ def repeat(
         If None, capture data until canceled
     delay : iterable or scalar, optional
         time delay between successive readings; default is 0
+    delay_after_completion : bool, optional
+        If False (default), ``delay`` is the time from the start of one
+        repetition to the start of the next, so the time each repetition takes
+        is subtracted from it. If True, the full ``delay`` is slept after each
+        repetition, regardless of how long it took.
 
     Yields
     ------
@@ -1922,8 +2084,70 @@ def repeat(
                     # num specifies a number of iterations less than delay
                     raise ValueError("num=%r but delays only provides %r entries" % (num, i)) from stop  # noqa: UP031
             if d is not None:
-                d = d - (time.time() - now)
+                if not delay_after_completion:
+                    d = d - (time.time() - now)
                 if d > 0:  # Sleep if and only if time is left to do it.
                     yield Msg("sleep", None, d)
 
     return (yield from repeated_plan())
+
+
+@plan
+def fly_stub(
+    flyers: Sequence[Flyable],
+    *,
+    collect_flush_period: float | None = None,
+    stream_name: str | None = None,
+    collect: bool = False,
+    watch: Sequence[str] = (),
+) -> MsgGenerator[None]:
+    """
+    Perform a fly scan with one or more 'flyers'. A run must be open before calling this stub.
+
+    Parameters
+    ----------
+    flyers : collection
+        objects that support the flyer interface
+    collect_flush_period : float, optional
+        If set, will use `collect_while_completing` with the given flush period
+    stream_name : str, optional
+        If set, will declare a stream with the given name for all flyers
+    collect : bool, optional
+        If set, declare the stream from the flyers' `describe_collect`
+        rather than `describe`. Only used if `stream_name` is set.
+        Default is `False`.
+    watch: set of watch groups, optional
+        Additional groups to monitor while collecting from flyers.
+        Will only be used if `collect_flush_period` is set.
+
+    Yields
+    ------
+    msg : Msg
+        'kickoff', 'wait', 'complete, 'wait', 'collect' messages
+
+    See Also
+    --------
+    :func:`bluesky.preprocessors.fly_during_wrapper`
+    :func:`bluesky.preprocessors.fly_during_decorator`
+    """
+
+    # Extract list of collectable detectors from flyers
+    dets = [flyer for flyer in flyers if isinstance(flyer, Collectable)]
+
+    # If provided, attempt to declare single stream for all collectable detectors
+    # note that if set, all detectors must produce the same number of events.
+    if stream_name is not None:
+        yield from declare_stream(*dets, name=stream_name, collect=collect)
+
+    # Kickoff all flyers
+    yield from kickoff_all(*flyers, wait=True)
+
+    # If flush period given, collect while completing.
+    if collect_flush_period is not None:
+        yield from collect_while_completing(
+            flyers, dets, flush_period=collect_flush_period, stream_name=stream_name, watch=watch
+        )
+    else:
+        # Otherwise, wait for all flyers to complete before collecting.
+        yield from complete_all(*flyers, wait=True)
+        yield from collect_all(*dets, name=stream_name)
