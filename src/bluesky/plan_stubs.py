@@ -951,7 +951,7 @@ def kickoff(
 
 @plan
 def kickoff_all(
-    *args: Flyable, group: Hashable | None = None, wait: bool = True, **kwargs: Any
+    *args: Flyable, group: Hashable | None = None, wait: bool = True, wait_unordered: bool = True, **kwargs: Any
 ) -> MsgGenerator[tuple[Status, ...]]:
     """
     Kickoff one or more fly-scanning devices.
@@ -964,6 +964,10 @@ def kickoff_all(
         identifier used by 'wait'.
     wait : boolean, optional
         If True, wait for completion before processing any more messages.
+        True by default.
+    wait_unordered : boolean, optional
+        Don't consider ordering of devices, optimizing time by kicking off every
+        device at the same time, only waiting for completion at the end.
         True by default.
     kwargs
         passed through to 'kickoff' for each device
@@ -984,10 +988,14 @@ def kickoff_all(
 
     for flyable in args:
         ret = yield Msg("kickoff", flyable, group=group, **kwargs)
-        statuses.append(ret)
-    if wait:
-        yield from _wait(group=group)
+        if wait and not wait_unordered:
+            yield from _wait(group=group)
 
+            group = str(uuid.uuid4())
+
+        statuses.append(ret)
+    if wait_unordered:
+        yield from _wait(group=group)
     return tuple(statuses)
 
 
@@ -1152,6 +1160,10 @@ def collect_all(
 
     # Only collectable objects should be passed in
     objs = [check_supports(arg, Collectable) for arg in args]
+
+    # If none of the provided flyers are collectable, do nothing.
+    if len(objs) == 0:
+        return None
 
     # If we provide a stream name, attempt to collect all objects with that stream name.
     # This is only supported if all the objects support the WritesStreamAssets protocol,
@@ -2099,6 +2111,7 @@ def fly_stub(
     collect_flush_period: float | None = None,
     stream_name: str | None = None,
     collect: bool = False,
+    ensure_flyer_ordering: bool = True,
     watch: Sequence[str] = (),
 ) -> MsgGenerator[None]:
     """
@@ -2116,6 +2129,10 @@ def fly_stub(
         If set, declare the stream from the flyers' `describe_collect`
         rather than `describe`. Only used if `stream_name` is set.
         Default is `False`.
+    ensure_flyer_ordering : bool, optional
+        If set, ensure the ordering of provided flyers is respected, so kickoffs follow this ordering,
+        and each flyer's kickoff is finished before kicking off the next flyer.
+        Default is `True`.
     watch: set of watch groups, optional
         Additional groups to monitor while collecting from flyers.
         Will only be used if `collect_flush_period` is set.
@@ -2140,7 +2157,7 @@ def fly_stub(
         yield from declare_stream(*dets, name=stream_name, collect=collect)
 
     # Kickoff all flyers
-    yield from kickoff_all(*flyers, wait=True)
+    yield from kickoff_all(*flyers, wait=True, wait_unordered=not ensure_flyer_ordering)
 
     # If flush period given, collect while completing.
     if collect_flush_period is not None:

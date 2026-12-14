@@ -1,4 +1,5 @@
 import functools
+import threading
 from collections import defaultdict
 
 import pytest
@@ -8,6 +9,7 @@ from event_model.documents.stream_datum import StreamDatum
 from event_model.documents.stream_resource import StreamResource
 from ophyd.sim import StatusBase
 
+from bluesky.plan_stubs import sleep
 from bluesky.plans import fly
 from bluesky.run_engine import RunEngine
 
@@ -156,3 +158,57 @@ def test_fly_plan_without_stream_name_says_how_to_declare(RE: RunEngine) -> None
     """Name the stream_name argument in the error when fly collects an undeclared stream."""
     with pytest.raises(AssertionError, match="stream_name and collect=True arguments of fly"):
         RE(fly([StreamDatumFlyer(name="flyer")]))
+
+
+class DelayedAlwaysSucceedsStatus(StatusBase):
+    """Status that finishes after a little time."""
+
+    def __init__(self, on_finish):
+        super().__init__(timeout=1.0)
+
+        self._on_finish = on_finish
+
+        self._done_thread = threading.Timer(0.25, self._on_finished)
+        self._done_thread.start()
+
+    def _on_finished(self):
+        self._on_finish()
+        self.set_finished()
+
+
+class Flyer:
+    name: str
+    done_kickoff: bool
+
+
+class FlyerDependentOnOther(Flyer):
+    def __init__(self, name: str, other_flyer: Flyer | None = None):
+        self.name = name
+
+        self._other_flyer: Flyer | None = other_flyer
+        self.done_kickoff: bool = False
+
+    def _on_kickoff_done(self):
+        self.done_kickoff = True
+
+    def kickoff(self):
+        self.done_kickoff = False
+
+        if self._other_flyer is not None:
+            assert self._other_flyer.done_kickoff, f"Flyer '{self._other_flyer.name}' didn't yet kickoff."
+
+        return DelayedAlwaysSucceedsStatus(self._on_kickoff_done)
+
+    def complete(self):
+        return AlwaysSucceedsStatus(timeout=1.0)
+
+
+def test_fly_plan_with_ordering(RE):
+    flyer_1 = FlyerDependentOnOther(name="flyer_1")
+    flyer_2 = FlyerDependentOnOther(name="flyer_2", other_flyer=flyer_1)
+
+    RE(fly([flyer_1, flyer_2], stream_name="stream_name_1", ensure_flyer_ordering=True))
+    with pytest.raises(AssertionError):
+        RE(fly([flyer_1, flyer_2], stream_name="stream_name_2"))
+
+    RE(sleep(0.5))  # Ensure all status callbacks run before closing the event loop
