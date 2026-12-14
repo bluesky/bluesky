@@ -922,20 +922,12 @@ def test_count_delay_after_completion(hw):
     assert _sleeps(msgs) == [0.1, 0.1, 0.1]
 
 
-@pytest.mark.parametrize(
-    "num, delay, recorded",
-    [(3, 0.1, True), (None, 0.1, True), (3, [0.1, 0.1], True), (1, 0.1, False), (3, 0, False)],
-)
-def test_count_records_delay_after_completion(hw, num, delay, recorded):
-    from bluesky.plans import count
-
-    # The run metadata travels on the open_run message, so no need to run the plan.
-    open_run = next(
-        msg
-        for msg in count([hw.det], num=num, delay=delay, delay_after_completion=True)
-        if msg.command == "open_run"
-    )
-    assert ("delay_after_completion" in open_run.kwargs["plan_args"]) is recorded
+def test_count_records_delay_after_completion(RE, hw):
+    starts = []
+    expected_args = [repr([hw.det]), 2, 0]
+    RE(count([hw.det], num=2, delay=0, delay_after_completion=True), {"start": lambda _, doc: starts.append(doc)})
+    assert starts[0]["plan_args"] == expected_args
+    assert starts[0]["plan_kwargs"]["delay_after_completion"] is True
 
 
 def test_trigger_and_read(hw):

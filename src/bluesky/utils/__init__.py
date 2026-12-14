@@ -5,6 +5,7 @@ import dataclasses
 import datetime
 import inspect
 import itertools
+import json
 import math
 import operator
 import os
@@ -223,6 +224,58 @@ class RampFail(RuntimeError): ...
 
 
 PLAN_TYPES: tuple[type, ...] = (types.GeneratorType, types.CoroutineType)
+
+_JSONValue: TypeAlias = str | int | float | bool | list["_JSONValue"] | dict[str, "_JSONValue"] | None
+
+
+class PlanInformation(TypedDict):
+    plan_name: str
+    plan_args: list[_JSONValue]
+    plan_kwargs: dict[str, _JSONValue]
+
+
+def _snapshot_plan_argument(value: Any) -> _JSONValue:
+    try:
+        # Snapshot mutable arguments before the plan can change them.
+        return json.loads(json.dumps(value, allow_nan=False))
+    except (TypeError, ValueError, RecursionError):
+        return repr(value)
+
+
+def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
+    """Describe a plan without advancing it.
+
+    For the original argument values, call this before iteration. Python
+    generators retain bound values (including defaults), not how they were
+    passed. Positional parameters and variadic positional arguments are
+    recorded in order; keyword-only parameters and variadic keyword
+    arguments are recorded by name. Values are stored as JSON data where
+    possible, with `repr` as a fallback for non-serializable values.
+    """
+    while isinstance(plan, Plan):
+        plan = plan._iter
+    if not isinstance(plan, types.GeneratorType):
+        return PlanInformation(plan_name=getattr(plan, "__name__", ""), plan_args=[], plan_kwargs={})
+
+    info = PlanInformation(plan_name=plan.gi_code.co_name, plan_args=[], plan_kwargs={})
+    if plan.gi_frame is None:
+        return info
+
+    parameters, varargs, varkw, values = inspect.getargvalues(plan.gi_frame)
+    positional_count = plan.gi_code.co_argcount
+    info["plan_args"].extend(
+        _snapshot_plan_argument(values[name]) for name in parameters[:positional_count] if name in values
+    )
+    if varargs is not None:
+        info["plan_args"].extend(map(_snapshot_plan_argument, values.get(varargs, ())))
+    info["plan_kwargs"].update(
+        (name, _snapshot_plan_argument(values[name])) for name in parameters[positional_count:] if name in values
+    )
+    if varkw is not None:
+        info["plan_kwargs"].update(
+            (name, _snapshot_plan_argument(value)) for name, value in values.get(varkw, {}).items()
+        )
+    return info
 
 
 def ensure_generator(plan):

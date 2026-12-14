@@ -94,7 +94,7 @@ The command:
     from bluesky.plans import scan
     from ophyd.sim import det, motor  # simulated detector, motor
 
-    # Scan 'motor' from -3 to 3 in 10 steps, taking readings from 'det'.
+    # Scan 'motor' from -3 to 3 in 16 steps, taking readings from 'det'.
     RE(scan([det], motor, -3, 3, 16), purpose='calibration',
        sample='kryptonite')
 
@@ -109,11 +109,8 @@ generates a 'start' document like this:
      'motors': ['motor'],
      'plan_name': 'scan',
      'plan_type': 'generator',
-     'plan_args': {'detectors': '[det]',
-                   'motor': 'Mover(...)',
-                   'num': '16',
-                   'start': '-3',
-                   'stop': '3'},
+     'plan_args': ['[SynGauss(...)]', 'SynAxis(...)', -3, 3, 16],
+     'plan_kwargs': {'num': None, 'per_step': None, 'md': None},
      'scan_id': 282,
      'time': 1442521005.6099606,
      'uid': '<randomly-generated unique ID>',

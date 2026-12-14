@@ -13,6 +13,15 @@ Added
   result to the plan.  The function is called once: a plan paused while it runs
   waits for it on resume.
 
+Changed
+-------
+
+- Run Start documents infer ``plan_name``, ``plan_args``, and ``plan_kwargs``
+  from the outer plan generator. For built-in plans, a list of positional
+  arguments and a separate keyword-argument mapping replace the previous
+  ``plan_args`` dictionary. Explicit plan and RunEngine metadata still take
+  precedence over inferred values.
+
 Fixed
 -----
 

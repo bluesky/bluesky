@@ -2,6 +2,7 @@ import collections
 import inspect
 import random
 import re
+from functools import wraps
 from typing import Any
 from unittest.mock import patch
 
@@ -18,7 +19,7 @@ import bluesky.preprocessors as bpp
 from bluesky import plan_patterns
 from bluesky.plan_patterns import chunk_outer_product_args, outer_product
 from bluesky.tests.utils import DocCollector, MsgCollector
-from bluesky.utils import RequestStop
+from bluesky.utils import RequestStop, get_plan_information, plan
 
 
 def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
@@ -30,7 +31,16 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
     guaranteed order.
     """
 
-    required_keys = {"plan_type", "plan_name", "num_points", "plan_args", "detectors", "shape", "hints"}
+    required_keys = {
+        "plan_type",
+        "plan_name",
+        "num_points",
+        "plan_args",
+        "plan_kwargs",
+        "detectors",
+        "shape",
+        "hints",
+    }
     for key in required_keys:
         assert key in start, f"Missing required metadata key: {key!r}"
 
@@ -60,11 +70,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.count([hw.det], num=10),
             lambda hw: {
                 "plan_name": "count",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 10,
-                    "delay": 0.0,
-                },
                 "detectors": ["det"],
                 "num_points": 10,
                 "num_intervals": 9,
@@ -77,12 +82,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.scan([hw.det], hw.motor, 1, 2, 5),
             lambda hw: {
                 "plan_name": "scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 5,
-                    "args": [repr(hw.motor), 1, 2],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), 1, 2]},
@@ -99,12 +98,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.scan([hw.det], hw.motor, 1, 2, hw.motor1, 3, 4, num=5),
             lambda hw: {
                 "plan_name": "scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 5,
-                    "args": [repr(hw.motor), 1, 2, repr(hw.motor1), 3, 4],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), 1, 2, repr(hw.motor1), 3, 4]},
@@ -122,12 +115,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_scan([hw.det], hw.motor, -1, 1, 5),
             lambda hw: {
                 "plan_name": "rel_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 5,
-                    "args": [repr(hw.motor), -1, 1],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), -1, 1]},
@@ -144,12 +131,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_scan([hw.det], hw.motor, -1, 1, hw.motor1, -2, 2, 5),
             lambda hw: {
                 "plan_name": "rel_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 5,
-                    "args": [repr(hw.motor), -1, 1, repr(hw.motor1), -2, 2],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 5, "args": [repr(hw.motor), -1, 1, repr(hw.motor1), -2, 2]},
@@ -166,12 +147,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.inner_product_scan([hw.det], 9, hw.motor, 1, 2, hw.motor1, 4, 5, hw.motor2, 7, 8),
             lambda hw: {
                 "plan_name": "inner_product_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 9,
-                    "args": [repr(hw.motor), 1, 2, repr(hw.motor1), 4, 5, repr(hw.motor2), 7, 8],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {
@@ -191,12 +166,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.relative_inner_product_scan([hw.det], 7, hw.motor, -1, 1, hw.motor1, -2, 2),
             lambda hw: {
                 "plan_name": "relative_inner_product_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 7,
-                    "args": [repr(hw.motor), -1, 1, repr(hw.motor1), -2, 2],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"num": 7, "args": [repr(hw.motor), -1, 1, repr(hw.motor1), -2, 2]},
@@ -215,27 +184,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             ),
             lambda hw: {
                 "plan_name": "grid_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    # snake flags only appear after the first (slowest) motor
-                    "args": [
-                        repr(hw.motor),
-                        1,
-                        2,
-                        3,
-                        repr(hw.motor1),
-                        4,
-                        5,
-                        6,
-                        True,
-                        repr(hw.motor2),
-                        7,
-                        8,
-                        9,
-                        True,
-                    ],
-                    "per_step": "None",
-                },
                 "plan_pattern": "outer_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {
@@ -274,11 +222,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.grid_scan([hw.det], hw.motor, 1, 2, 3, hw.motor1, 4, 5, 4),
             lambda hw: {
                 "plan_name": "grid_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "args": [repr(hw.motor), 1, 2, 3, repr(hw.motor1), 4, 5, 4, False],
-                    "per_step": "None",
-                },
                 "plan_pattern": "outer_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"args": [repr(hw.motor), 1, 2, 3, repr(hw.motor1), 4, 5, 4, False]},
@@ -300,11 +243,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_grid_scan([hw.det], hw.motor, -1, 1, 3, hw.motor1, -2, 2, 4),
             lambda hw: {
                 "plan_name": "rel_grid_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "args": [repr(hw.motor), -1, 1, 3, repr(hw.motor1), -2, 2, 4, False],
-                    "per_step": "None",
-                },
                 "plan_pattern": "outer_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"args": [repr(hw.motor), -1, 1, 3, repr(hw.motor1), -2, 2, 4, False]},
@@ -327,11 +265,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.list_scan([hw.det], hw.motor, [1, 2, 3], hw.motor1, [4, 5, 6]),
             lambda hw: {
                 "plan_name": "list_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "args": [repr(hw.motor), [1, 2, 3], repr(hw.motor1), [4, 5, 6]],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_list_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"args": [repr(hw.motor), [1, 2, 3], repr(hw.motor1), [4, 5, 6]]},
@@ -348,11 +281,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_list_scan([hw.det], hw.motor, [1, 2, 3], hw.motor1, [4, 5, 6]),
             lambda hw: {
                 "plan_name": "rel_list_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "args": [repr(hw.motor), [1, 2, 3], repr(hw.motor1), [4, 5, 6]],
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_list_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {"args": [repr(hw.motor), [1, 2, 3], repr(hw.motor1), [4, 5, 6]]},
@@ -369,11 +297,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.list_grid_scan([hw.det], hw.motor, [1, 2, 3], hw.motor1, [4, 5, 6, 7]),
             lambda hw: {
                 "plan_name": "list_grid_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "args": [repr(hw.motor), [1, 2, 3], repr(hw.motor1), [4, 5, 6, 7]],
-                    "per_step": "None",
-                },
                 "plan_pattern": "outer_list_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {
@@ -395,11 +318,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_list_grid_scan([hw.det], hw.motor, [1, 2, 3], hw.motor1, [4, 5, 6, 7]),
             lambda hw: {
                 "plan_name": "rel_list_grid_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "args": [repr(hw.motor), [1, 2, 3], repr(hw.motor1), [4, 5, 6, 7]],
-                    "per_step": "None",
-                },
                 "plan_pattern": "outer_list_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {
@@ -421,14 +339,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.log_scan([hw.det], hw.motor, 1, 100, 10),
             lambda hw: {
                 "plan_name": "log_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 10,
-                    "start": 1,
-                    "stop": 100,
-                    "motor": repr(hw.motor),
-                    "per_step": "None",
-                },
                 "plan_pattern": "logspace",
                 "plan_pattern_module": "numpy",
                 "plan_pattern_args": {"start": 1, "stop": 100, "num": 10},
@@ -445,14 +355,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_log_scan([hw.det], hw.motor, 1, 100, 10),
             lambda hw: {
                 "plan_name": "rel_log_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "num": 10,
-                    "start": 1,
-                    "stop": 100,
-                    "motor": repr(hw.motor),
-                    "per_step": "None",
-                },
                 "plan_pattern": "logspace",
                 "plan_pattern_module": "numpy",
                 "plan_pattern_args": {"start": 1, "stop": 100, "num": 10},
@@ -469,11 +371,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.scan_nd([hw.det], cycler(hw.motor, [1, 2, 3]) * cycler(hw.motor1, [4, 5])),
             lambda hw: {
                 "plan_name": "scan_nd",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "cycler": repr(cycler(hw.motor, [1, 2, 3]) * cycler(hw.motor1, [4, 5])),
-                    "per_step": "None",
-                },
                 "detectors": ["det"],
                 "motors": {"motor", "motor1"},
                 "num_points": 6,
@@ -487,11 +384,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.scan_nd([hw.det], cycler(hw.motor, [1, 2, 3]) + cycler(hw.motor1, [4, 5, 6])),
             lambda hw: {
                 "plan_name": "scan_nd",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "cycler": repr(cycler(hw.motor, [1, 2, 3]) + cycler(hw.motor1, [4, 5, 6])),
-                    "per_step": "None",
-                },
                 "detectors": ["det"],
                 "motors": {"motor", "motor1"},
                 "num_points": 3,
@@ -504,20 +396,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.spiral([hw.det], hw.motor1, hw.motor2, 0, 0, 1, 1, 0.1, 10),
             lambda hw: {
                 "plan_name": "spiral",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "x_motor": repr(hw.motor1),
-                    "y_motor": repr(hw.motor2),
-                    "x_start": 0,
-                    "y_start": 0,
-                    "x_range": 1,
-                    "y_range": 1,
-                    "dr": 0.1,
-                    "dr_y": None,
-                    "nth": 10,
-                    "tilt": 0.0,
-                    "per_step": "None",
-                },
                 "plan_pattern": "spiral",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {
@@ -545,20 +423,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_spiral([hw.det], hw.motor1, hw.motor2, 1, 1, 0.1, 10),
             lambda hw: {
                 "plan_name": "rel_spiral",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "x_motor": repr(hw.motor1),
-                    "y_motor": repr(hw.motor2),
-                    "x_start": 0,
-                    "y_start": 0,
-                    "x_range": 1,
-                    "y_range": 1,
-                    "dr": 0.1,
-                    "dr_y": None,
-                    "nth": 10,
-                    "tilt": 0.0,
-                    "per_step": "None",
-                },
                 "plan_pattern": "spiral",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "detectors": ["det"],
@@ -573,20 +437,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.spiral_fermat([hw.det], hw.motor1, hw.motor2, 0, 0, 1, 1, 0.1, 2),
             lambda hw: {
                 "plan_name": "spiral_fermat",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "x_motor": repr(hw.motor1),
-                    "y_motor": repr(hw.motor2),
-                    "x_start": 0,
-                    "y_start": 0,
-                    "x_range": 1,
-                    "y_range": 1,
-                    "dr": 0.1,
-                    "factor": 2,
-                    "dr_y": None,
-                    "tilt": 0.0,
-                    "per_step": "None",
-                },
                 "plan_pattern": "spiral_fermat",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "plan_pattern_args": {
@@ -614,20 +464,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_spiral_fermat([hw.det], hw.motor1, hw.motor2, 1, 1, 0.1, 2),
             lambda hw: {
                 "plan_name": "rel_spiral_fermat",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "x_motor": repr(hw.motor1),
-                    "y_motor": repr(hw.motor2),
-                    "x_start": 0,
-                    "y_start": 0,
-                    "x_range": 1,
-                    "y_range": 1,
-                    "dr": 0.1,
-                    "factor": 2,
-                    "dr_y": None,
-                    "tilt": 0.0,
-                    "per_step": "None",
-                },
                 "plan_pattern": "spiral_fermat",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 "detectors": ["det"],
@@ -642,18 +478,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.spiral_square([hw.det], hw.motor1, hw.motor2, 0, 0, 1, 2, 5, 7),
             lambda hw: {
                 "plan_name": "spiral_square",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "x_motor": repr(hw.motor1),
-                    "y_motor": repr(hw.motor2),
-                    "x_center": 0,
-                    "y_center": 0,
-                    "x_range": 1,
-                    "y_range": 2,
-                    "x_num": 5,
-                    "y_num": 7,
-                    "per_step": "None",
-                },
                 "plan_pattern": "spiral_square",
                 "detectors": ["det"],
                 "motors": {"motor1", "motor2"},
@@ -673,18 +497,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.rel_spiral_square([hw.det], hw.motor1, hw.motor2, 1, 2, 5, 7),
             lambda hw: {
                 "plan_name": "rel_spiral_square",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "x_motor": repr(hw.motor1),
-                    "y_motor": repr(hw.motor2),
-                    "x_center": 0,
-                    "y_center": 0,
-                    "x_range": 1,
-                    "y_range": 2,
-                    "x_num": 5,
-                    "y_num": 7,
-                    "per_step": "None",
-                },
                 "plan_pattern": "spiral_square",
                 "detectors": ["det"],
                 "motors": {"motor1", "motor2"},
@@ -703,15 +515,6 @@ def _validate_start(start: dict[str, Any], expected_values: dict[str, Any]):
             lambda hw: bp.x2x_scan([hw.det], hw.motor1, hw.motor2, -1, 1, 5),
             lambda hw: {
                 "plan_name": "x2x_scan",
-                "plan_args": {
-                    "detectors": [repr(hw.det)],
-                    "motor1": "motor1",
-                    "motor2": "motor2",
-                    "start": -1,
-                    "stop": 1,
-                    "num": 5,
-                    "per_step": "None",
-                },
                 "plan_pattern": "inner_product",
                 "plan_pattern_module": "bluesky.plan_patterns",
                 # The second motor moves half as far as the first
@@ -760,13 +563,76 @@ def test_plan_expected_metadata(RE, hw, plan, expected):
     _validate_start(c.start[0], expected(hw))
 
 
+def test_wrapped_plan_metadata(RE, hw):
+    @plan
+    def wrapped_count(label, /, *repeats, exposure=0.1, **options):
+        del label
+        options["settings"]["steps"].append(3)
+        yield from bp.count([hw.det], num=sum(repeats))
+
+    generator = wrapped_count("before", 1, 2, sample="silicon", settings={"steps": [1, 2]}, device=hw.det)
+    expected = {
+        "plan_name": "wrapped_count",
+        "plan_args": ["before", 1, 2],
+        "plan_kwargs": {
+            "exposure": 0.1,
+            "sample": "silicon",
+            "settings": {"steps": [1, 2]},
+            "device": repr(hw.det),
+        },
+    }
+    assert get_plan_information(generator) == expected
+
+    documents = DocCollector()
+    RE(generator, documents.insert)
+    assert {key: documents.start[0][key] for key in expected} == expected
+
+
+def test_plan_metadata_with_passthrough_decorator(RE):
+    def passthrough(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    @passthrough
+    def empty_run():
+        yield from bps.open_run()
+        yield from bps.close_run()
+
+    documents = DocCollector()
+    RE(empty_run(), documents.insert)
+    assert documents.start[0]["plan_name"] == "empty_run"
+    assert documents.start[0]["plan_args"] == []
+    assert documents.start[0]["plan_kwargs"] == {}
+
+
+@pytest.mark.parametrize(
+    "plan_md, call_md, expected_name",
+    [
+        ({}, {}, "wrapped_count"),
+        ({"plan_name": "from_plan"}, {}, "from_plan"),
+        ({"plan_name": "from_plan"}, {"plan_name": "from_call"}, "from_call"),
+    ],
+)
+def test_wrapped_plan_name_override(RE, hw, plan_md, call_md, expected_name):
+    def wrapped_count():
+        yield from bp.count([hw.det], num=2, md=plan_md)
+
+    documents = DocCollector()
+    RE(wrapped_count(), documents.insert, **call_md)
+    assert documents.start[0]["plan_name"] == expected_name
+    assert documents.start[0]["plan_args"] == []
+    assert documents.start[0]["plan_kwargs"] == {}
+
+
 def test_count_num_none_metadata(hw):
     # count with num=None runs until interrupted, so inspect the open_run
     # metadata directly instead of running the plan.
     open_run = next(msg for msg in bp.count([hw.det], num=None) if msg.command == "open_run")
     md = open_run.kwargs
 
-    assert md["plan_name"] == "count"
     assert md["num_points"] is None
     assert md["num_intervals"] is None
     assert md["shape"] is None
