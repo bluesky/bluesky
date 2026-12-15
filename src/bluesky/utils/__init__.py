@@ -230,7 +230,7 @@ _JSONValue: TypeAlias = str | int | float | bool | list["_JSONValue"] | dict[str
 
 class PlanInformation(TypedDict):
     plan_name: str
-    plan_args: list[_JSONValue]
+    plan_args: dict[str, _JSONValue]
     plan_kwargs: dict[str, _JSONValue]
 
 
@@ -272,28 +272,29 @@ def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
 
     For the original argument values, call this before iteration. Python
     generators retain bound values (including defaults), not how they were
-    passed. Positional parameters and variadic positional arguments are
-    recorded in order; keyword-only parameters and variadic keyword
-    arguments are recorded by name. Values are stored as JSON data where
+    passed. Positional parameters are recorded by name, with any variadic
+    positional arguments grouped under their parameter name. Keyword-only
+    parameters and variadic keyword arguments are recorded by name in
+    `plan_kwargs`. Values are stored as JSON data where
     possible, with `repr` as a fallback for non-serializable values within
     dictionaries, lists, and tuples.
     """
     while isinstance(plan, Plan):
         plan = plan._iter
     if not isinstance(plan, types.GeneratorType):
-        return PlanInformation(plan_name=getattr(plan, "__name__", ""), plan_args=[], plan_kwargs={})
+        return PlanInformation(plan_name=getattr(plan, "__name__", ""), plan_args={}, plan_kwargs={})
 
-    info = PlanInformation(plan_name=plan.gi_code.co_name, plan_args=[], plan_kwargs={})
+    info = PlanInformation(plan_name=plan.gi_code.co_name, plan_args={}, plan_kwargs={})
     if plan.gi_frame is None:
         return info
 
     parameters, varargs, varkw, values = inspect.getargvalues(plan.gi_frame)
     positional_count = plan.gi_code.co_argcount
-    info["plan_args"].extend(
-        _make_serializable(values[name]) for name in parameters[:positional_count] if name in values
+    info["plan_args"].update(
+        (name, _make_serializable(values[name])) for name in parameters[:positional_count] if name in values
     )
     if varargs is not None:
-        info["plan_args"].extend(map(_make_serializable, values.get(varargs, ())))
+        info["plan_args"][varargs] = _make_serializable(values.get(varargs, ()))
     info["plan_kwargs"].update(
         (name, _make_serializable(values[name])) for name in parameters[positional_count:] if name in values
     )

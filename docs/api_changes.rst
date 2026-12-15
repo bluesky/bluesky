@@ -17,9 +17,9 @@ Changed
 -------
 
 - Run Start documents infer ``plan_name``, ``plan_args``, and ``plan_kwargs``
-  from the outer plan generator. For built-in plans, a list of positional
-  arguments and a separate keyword-argument mapping replace the previous
-  ``plan_args`` dictionary. Explicit plan and RunEngine metadata still take
+  from the outer plan generator. The ``plan_args`` dictionary uses declared
+  positional parameter names, and keyword arguments are recorded separately
+  in ``plan_kwargs``. Explicit plan and RunEngine metadata still take
   precedence over inferred values.
 
 Fixed

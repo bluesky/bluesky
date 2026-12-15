@@ -579,7 +579,7 @@ def test_wrapped_plan_metadata(RE, hw):
     generator = wrapped_count("before", 1, 2, sample="silicon", settings=settings, device=hw.det)
     expected = {
         "plan_name": "wrapped_count",
-        "plan_args": ["before", 1, 2],
+        "plan_args": {"label": "before", "repeats": [1, 2]},
         "plan_kwargs": {
             "exposure": 0.1,
             "sample": "silicon",
@@ -610,7 +610,7 @@ def test_plan_metadata_with_passthrough_decorator(RE):
     documents = DocCollector()
     RE(empty_run(), documents.insert)
     assert documents.start[0]["plan_name"] == "empty_run"
-    assert documents.start[0]["plan_args"] == []
+    assert documents.start[0]["plan_args"] == {}
     assert documents.start[0]["plan_kwargs"] == {}
 
 
@@ -629,7 +629,7 @@ def test_wrapped_plan_name_override(RE, hw, plan_md, call_md, expected_name):
     documents = DocCollector()
     RE(wrapped_count(), documents.insert, **call_md)
     assert documents.start[0]["plan_name"] == expected_name
-    assert documents.start[0]["plan_args"] == []
+    assert documents.start[0]["plan_args"] == {}
     assert documents.start[0]["plan_kwargs"] == {}
 
 

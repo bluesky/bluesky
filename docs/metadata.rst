@@ -254,7 +254,9 @@ For each run, the RunEngine automatically records:
 * 'time' --- In this context, the start time. (Other times are also recorded.)
 * 'uid' --- a globally unique ID for this run
 * 'plan_name' --- the name of the generator function passed to the RunEngine
-* 'plan_args' --- a list of its bound positional arguments
+* 'plan_args' --- a mapping from positional parameter names to their bound
+  values, with variadic positional arguments stored as a list under their
+  parameter name
 * 'plan_kwargs' --- a mapping from keyword-only and variadic keyword argument names
   to their bound values
 * 'plan_type'--- e.g., the Python type of ``plan`` (e.g., 'generator')
@@ -262,8 +264,8 @@ For each run, the RunEngine automatically records:
 The RunEngine captures these arguments before the plan runs, including bound
 defaults. Dictionaries, lists, and tuples are processed recursively so that
 only non-serializable values are replaced with their Python ``repr``.
-For built-in plans, the list-valued ``plan_args`` and
-separate ``plan_kwargs`` replace the previous dictionary-valued ``plan_args``.
+For built-in plans, these fields replace the hand-written ``plan_args`` keys
+with the parameter names from the outer plan's signature.
 When one plan calls another, the generated metadata describes the outer
 generator passed to the RunEngine.
 

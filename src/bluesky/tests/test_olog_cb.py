@@ -1,5 +1,7 @@
+from jinja2 import Template
+
 from bluesky import Msg
-from bluesky.callbacks.olog import logbook_cb_factory
+from bluesky.callbacks.olog import TEMPLATES, logbook_cb_factory
 
 text: list[str] = []
 
@@ -13,6 +15,12 @@ def test_default_template(RE):
     RE.subscribe(logbook_cb_factory(f), "start")
     RE([Msg("open_run", plan_args={}), Msg("close_run")])
     assert len(text[0]) > 0
+
+
+def test_call_template_includes_both_argument_mappings():
+    template = Template(TEMPLATES["call"])
+    start = {"plan_name": "example", "plan_args": {"count": 2}, "plan_kwargs": {"delay": 0.1}}
+    assert template.render(start=start).strip() == "RE(example(count=2,\n   delay=0.1))"
 
 
 def test_trivial_template(RE):
