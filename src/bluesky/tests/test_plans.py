@@ -579,6 +579,7 @@ def test_wrapped_plan_metadata(RE, hw):
     generator = wrapped_count("before", 1, 2, sample="silicon", settings=settings, device=hw.det)
     expected = {
         "plan_name": "wrapped_count",
+        "plan_type": "Plan",
         "plan_args": {"label": "before", "repeats": [1, 2]},
         "plan_kwargs": {
             "exposure": 0.1,
@@ -592,6 +593,15 @@ def test_wrapped_plan_metadata(RE, hw):
     documents = DocCollector()
     RE(generator, documents.insert)
     assert {key: documents.start[0][key] for key in expected} == expected
+
+
+def test_plan_information_for_list():
+    assert get_plan_information([]) == {
+        "plan_name": "",
+        "plan_type": "list",
+        "plan_args": {},
+        "plan_kwargs": {},
+    }
 
 
 def test_plan_metadata_with_passthrough_decorator(RE):

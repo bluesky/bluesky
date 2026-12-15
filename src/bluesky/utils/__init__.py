@@ -230,6 +230,7 @@ JSONValue: TypeAlias = str | int | float | bool | list["JSONValue"] | dict[str, 
 
 class PlanInformation(TypedDict):
     plan_name: str
+    plan_type: str
     plan_args: dict[str, JSONValue]
     plan_kwargs: dict[str, JSONValue]
 
@@ -268,16 +269,20 @@ def _make_serializable(item: Any, ancestors: set[int] | None = None) -> JSONValu
 
 
 def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
-    """Return the plan's name and arguments without advancing it.
+    """Return the plan's name, type, and arguments without advancing it.
 
-    Call before iteration to capture the original argument values.
+    The type describes the original plan, before unwrapping. Call before
+    iteration to capture the original argument values.
     """
+    plan_type = type(plan).__name__
     while isinstance(plan, Plan):
         plan = plan._iter
     if not isinstance(plan, types.GeneratorType):
-        return PlanInformation(plan_name=getattr(plan, "__name__", ""), plan_args={}, plan_kwargs={})
+        return PlanInformation(
+            plan_name=getattr(plan, "__name__", ""), plan_type=plan_type, plan_args={}, plan_kwargs={}
+        )
 
-    info = PlanInformation(plan_name=plan.gi_code.co_name, plan_args={}, plan_kwargs={})
+    info = PlanInformation(plan_name=plan.gi_code.co_name, plan_type=plan_type, plan_args={}, plan_kwargs={})
     if plan.gi_frame is None:
         return info
 

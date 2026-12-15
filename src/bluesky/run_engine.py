@@ -59,6 +59,7 @@ from .utils import (
     Msg,
     NoReplayAllowed,
     PlanHalt,
+    PlanInformation,
     RequestAbort,
     RequestStop,
     RunEngineInterrupted,
@@ -744,7 +745,7 @@ class RunEngine:
         self._task_fut = None
         self._pardon_failures = asyncio.Event()
         self._plan = None
-        self._plan_metadata: dict[str, typing.Any] = {}
+        self._plan_metadata: PlanInformation | None = None
         self._interrupted = False
 
         # Unsubscribe for per-run callbacks.
@@ -951,7 +952,7 @@ class RunEngine:
         self._clear_run_cache()  # paranoia, in case of previous bad exit
 
         gen = ensure_generator(plan)
-        self._plan_metadata = {"plan_type": type(plan).__name__, **get_plan_information(plan)}
+        self._plan_metadata = get_plan_information(plan)
 
         for name, funcs in normalize_subs_input(subs).items():
             for func in funcs:
@@ -1882,7 +1883,7 @@ class RunEngine:
         md = ChainMap(
             self._metadata_per_call,  # from kwargs to self.__call__
             msg.kwargs,  # from 'open_run' Msg
-            self._plan_metadata,  # captured before executing the plan
+            self._plan_metadata or {},  # captured before executing the plan
             self.md,
         )  # stateful, persistent metadata
         # The metadata is final. Validate it now, at the last moment.
