@@ -268,16 +268,9 @@ def _make_serializable(item: Any, ancestors: set[int] | None = None) -> _JSONVal
 
 
 def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
-    """Describe a plan without advancing it.
+    """Return the plan's name and arguments without advancing it.
 
-    For the original argument values, call this before iteration. Python
-    generators retain bound values (including defaults), not how they were
-    passed. Positional parameters are recorded by name, with any variadic
-    positional arguments grouped under their parameter name. Keyword-only
-    parameters and variadic keyword arguments are recorded by name in
-    `plan_kwargs`. Values are stored as JSON data where
-    possible, with `repr` as a fallback for non-serializable values within
-    dictionaries, lists, and tuples.
+    Call before iteration to capture the original argument values.
     """
     while isinstance(plan, Plan):
         plan = plan._iter
