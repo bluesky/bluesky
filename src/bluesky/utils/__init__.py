@@ -225,13 +225,13 @@ class RampFail(RuntimeError): ...
 
 PLAN_TYPES: tuple[type, ...] = (types.GeneratorType, types.CoroutineType)
 
-_JSONValue: TypeAlias = str | int | float | bool | list["_JSONValue"] | dict[str, "_JSONValue"] | None
+JSONValue: TypeAlias = str | int | float | bool | list["JSONValue"] | dict[str, "JSONValue"] | None
 
 
 class PlanInformation(TypedDict):
     plan_name: str
-    plan_args: dict[str, _JSONValue]
-    plan_kwargs: dict[str, _JSONValue]
+    plan_args: dict[str, JSONValue]
+    plan_kwargs: dict[str, JSONValue]
 
 
 def _serialize_json_key(key: Any) -> str:
@@ -245,7 +245,7 @@ def _serialize_json_key(key: Any) -> str:
     return repr(key)
 
 
-def _make_serializable(item: Any, ancestors: set[int] | None = None) -> _JSONValue:
+def _make_serializable(item: Any, ancestors: set[int] | None = None) -> JSONValue:
     """Snapshot a value as JSON data, using repr for unsupported values within containers."""
     if not isinstance(item, (dict, list, tuple)):
         try:
