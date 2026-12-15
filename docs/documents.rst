@@ -109,7 +109,7 @@ generates a 'start' document like this:
      'motors': ['motor'],
      'plan_name': 'scan',
      'plan_type': 'generator',
-     'plan_args': ['[SynGauss(...)]', 'SynAxis(...)', -3, 3, 16],
+     'plan_args': [['SynGauss(...)'], 'SynAxis(...)', -3, 3, 16],
      'plan_kwargs': {'num': None, 'per_step': None, 'md': None},
      'scan_id': 282,
      'time': 1442521005.6099606,

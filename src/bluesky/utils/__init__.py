@@ -234,12 +234,37 @@ class PlanInformation(TypedDict):
     plan_kwargs: dict[str, _JSONValue]
 
 
-def _snapshot_plan_argument(value: Any) -> _JSONValue:
+def _serialize_json_key(key: Any) -> str:
+    if isinstance(key, str):
+        return key
+    if key is None or isinstance(key, (int, float)):
+        try:
+            return json.dumps(key, allow_nan=False)
+        except ValueError:
+            pass
+    return repr(key)
+
+
+def _make_serializable(item: Any, ancestors: set[int] | None = None) -> _JSONValue:
+    """Snapshot a value as JSON data, using repr for unsupported values within containers."""
+    if not isinstance(item, (dict, list, tuple)):
+        try:
+            return json.loads(json.dumps(item, allow_nan=False))
+        except (TypeError, ValueError, RecursionError):
+            return repr(item)
+
+    if ancestors is None:
+        ancestors = set()
+    container_id = id(item)
+    if container_id in ancestors:
+        return repr(item)
+    ancestors.add(container_id)
     try:
-        # Snapshot mutable arguments before the plan can change them.
-        return json.loads(json.dumps(value, allow_nan=False))
-    except (TypeError, ValueError, RecursionError):
-        return repr(value)
+        if isinstance(item, dict):
+            return {_serialize_json_key(key): _make_serializable(child, ancestors) for key, child in item.items()}
+        return [_make_serializable(child, ancestors) for child in item]
+    finally:
+        ancestors.remove(container_id)
 
 
 def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
@@ -250,7 +275,8 @@ def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
     passed. Positional parameters and variadic positional arguments are
     recorded in order; keyword-only parameters and variadic keyword
     arguments are recorded by name. Values are stored as JSON data where
-    possible, with `repr` as a fallback for non-serializable values.
+    possible, with `repr` as a fallback for non-serializable values within
+    dictionaries, lists, and tuples.
     """
     while isinstance(plan, Plan):
         plan = plan._iter
@@ -264,16 +290,16 @@ def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
     parameters, varargs, varkw, values = inspect.getargvalues(plan.gi_frame)
     positional_count = plan.gi_code.co_argcount
     info["plan_args"].extend(
-        _snapshot_plan_argument(values[name]) for name in parameters[:positional_count] if name in values
+        _make_serializable(values[name]) for name in parameters[:positional_count] if name in values
     )
     if varargs is not None:
-        info["plan_args"].extend(map(_snapshot_plan_argument, values.get(varargs, ())))
+        info["plan_args"].extend(map(_make_serializable, values.get(varargs, ())))
     info["plan_kwargs"].update(
-        (name, _snapshot_plan_argument(values[name])) for name in parameters[positional_count:] if name in values
+        (name, _make_serializable(values[name])) for name in parameters[positional_count:] if name in values
     )
     if varkw is not None:
         info["plan_kwargs"].update(
-            (name, _snapshot_plan_argument(value)) for name, value in values.get(varkw, {}).items()
+            (name, _make_serializable(value)) for name, value in values.get(varkw, {}).items()
         )
     return info
 

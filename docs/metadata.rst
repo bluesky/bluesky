@@ -260,8 +260,9 @@ For each run, the RunEngine automatically records:
 * 'plan_type'--- e.g., the Python type of ``plan`` (e.g., 'generator')
 
 The RunEngine captures these arguments before the plan runs, including bound
-defaults. JSON-serializable values are stored as JSON data; other values
-are stored using their Python ``repr``. For built-in plans, the list-valued ``plan_args`` and
+defaults. Dictionaries, lists, and tuples are processed recursively so that
+only non-serializable values are replaced with their Python ``repr``.
+For built-in plans, the list-valued ``plan_args`` and
 separate ``plan_kwargs`` replace the previous dictionary-valued ``plan_args``.
 When one plan calls another, the generated metadata describes the outer
 generator passed to the RunEngine.

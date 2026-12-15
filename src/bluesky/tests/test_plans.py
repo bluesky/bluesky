@@ -564,20 +564,26 @@ def test_plan_expected_metadata(RE, hw, plan, expected):
 
 
 def test_wrapped_plan_metadata(RE, hw):
+    class Steps(list):
+        pass
+
+    detector_step = collections.namedtuple("DetectorStep", ["device", "delay"])(hw.det, 0)
+    settings = collections.OrderedDict(steps=Steps([detector_step, 2]))
+
     @plan
     def wrapped_count(label, /, *repeats, exposure=0.1, **options):
         del label
         options["settings"]["steps"].append(3)
         yield from bp.count([hw.det], num=sum(repeats))
 
-    generator = wrapped_count("before", 1, 2, sample="silicon", settings={"steps": [1, 2]}, device=hw.det)
+    generator = wrapped_count("before", 1, 2, sample="silicon", settings=settings, device=hw.det)
     expected = {
         "plan_name": "wrapped_count",
         "plan_args": ["before", 1, 2],
         "plan_kwargs": {
             "exposure": 0.1,
             "sample": "silicon",
-            "settings": {"steps": [1, 2]},
+            "settings": {"steps": [[repr(hw.det), 0], 2]},
             "device": repr(hw.det),
         },
     }

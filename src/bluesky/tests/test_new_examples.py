@@ -924,7 +924,7 @@ def test_count_delay_after_completion(hw):
 
 def test_count_records_delay_after_completion(RE, hw):
     starts = []
-    expected_args = [repr([hw.det]), 2, 0]
+    expected_args = [[repr(hw.det)], 2, 0]
     RE(count([hw.det], num=2, delay=0, delay_after_completion=True), {"start": lambda _, doc: starts.append(doc)})
     assert starts[0]["plan_args"] == expected_args
     assert starts[0]["plan_kwargs"]["delay_after_completion"] is True
