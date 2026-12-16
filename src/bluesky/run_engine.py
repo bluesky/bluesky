@@ -19,7 +19,7 @@ from itertools import count
 from warnings import warn
 
 import event_model
-from event_model import DocumentNames
+from event_model import DocumentNames, PlanInformation
 from opentelemetry import trace
 from opentelemetry.trace import Span
 
@@ -59,7 +59,6 @@ from .utils import (
     Msg,
     NoReplayAllowed,
     PlanHalt,
-    PlanInformation,
     RequestAbort,
     RequestStop,
     RunEngineInterrupted,

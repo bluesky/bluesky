@@ -36,6 +36,7 @@ import msgpack
 import msgpack_numpy
 import numpy as np
 from cycler import Cycler, cycler
+from event_model import JSONValue, PlanInformation
 from event_model.documents import Document, Event, EventDescriptor, RunStart, RunStop
 from tqdm import tqdm
 from tqdm.utils import _screen_shape_wrapper, _term_move_up, _unicode
@@ -224,15 +225,6 @@ class RampFail(RuntimeError): ...
 
 
 PLAN_TYPES: tuple[type, ...] = (types.GeneratorType, types.CoroutineType)
-
-JSONValue: TypeAlias = str | int | float | bool | list["JSONValue"] | dict[str, "JSONValue"] | None
-
-
-class PlanInformation(TypedDict):
-    plan_name: str
-    plan_type: str
-    plan_args: dict[str, JSONValue]
-    plan_kwargs: dict[str, JSONValue]
 
 
 def _serialize_json_key(key: Any) -> str:
