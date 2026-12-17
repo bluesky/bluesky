@@ -200,6 +200,34 @@ def test_stub_plans(plan, plan_args, plan_kwargs, msgs, hw):
     assert list(plan(*plan_args, **plan_kwargs)) == msgs
 
 
+@pytest.mark.parametrize("plan", [abs_set, rel_set])
+@pytest.mark.parametrize(
+    ("default_wait", "wait_kwarg", "expect_wait"),
+    [
+        (False, {}, False),
+        (True, {}, True),
+        (True, {"wait": False}, False),
+        (False, {"wait": True}, True),
+    ],
+)
+def test_abs_set_wait_default_from_env(monkeypatch, hw, plan, default_wait, wait_kwarg, expect_wait):
+    # The default is fixed when the function is defined, so patch the stored
+    # keyword defaults. rel_set passes wait explicitly, so it needs patching too.
+    for stub in (abs_set, rel_set):
+        monkeypatch.setitem(stub.__wrapped__.__kwdefaults__, "wait", default_wait)
+    msgs = list(plan(hw.det, 5, **wait_kwarg))
+    set_msgs = [m for m in msgs if m.command == "set"]
+    wait_msgs = [m for m in msgs if m.command == "wait"]
+    assert len(set_msgs) == 1
+    if expect_wait:
+        assert len(wait_msgs) == 1
+        assert set_msgs[0].kwargs["group"] is not None
+        assert wait_msgs[0].kwargs["group"] == set_msgs[0].kwargs["group"]
+    else:
+        assert wait_msgs == []
+        assert set_msgs[0].kwargs["group"] is None
+
+
 @pytest.mark.parametrize(("timeout", "should_fail"), [(0, True), (1, False), (None, False)])
 def test_mv_timeout(RE, hw, timeout, should_fail):
     sig = hw.motor

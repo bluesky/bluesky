@@ -11,7 +11,7 @@ from typing import Any, cast
 
 from cycler import cycler
 
-from bluesky.env_vars import BLUESKY_FORCE_READ_ALL_ONE_MSG_PER_DEVICE
+from bluesky.env_vars import BLUESKY_ABS_SET_WAIT, BLUESKY_FORCE_READ_ALL_ONE_MSG_PER_DEVICE
 from bluesky.suspenders import SuspenderBase
 
 try:
@@ -332,7 +332,7 @@ def abs_set(
     obj: Movable[Any],
     *args: Any,
     group: Hashable | None = None,
-    wait: bool = False,
+    wait: bool = BLUESKY_ABS_SET_WAIT,
     **kwargs: Any,
 ) -> MsgGenerator[Status]:
     """
@@ -347,7 +347,9 @@ def abs_set(
         identifier used by 'wait'
     wait : boolean, optional
         If True, wait for completion before processing any more messages.
-        False by default.
+        Defaults to the ``BLUESKY_ABS_SET_WAIT`` environment variable
+        ("1" or "true" means True), read when bluesky is imported; False if
+        unset.
     kwargs :
         passed to obj.set()
 
@@ -380,7 +382,7 @@ def rel_set(
     obj: Movable[Any],
     *args: Any,
     group: Hashable | None = None,
-    wait: bool = False,
+    wait: bool = BLUESKY_ABS_SET_WAIT,
     **kwargs: Any,
 ) -> MsgGenerator[Status]:
     """
@@ -395,7 +397,9 @@ def rel_set(
         identifier used by 'wait'; None by default
     wait : boolean, optional
         If True, wait for completion before processing any more messages.
-        False by default.
+        Defaults to the ``BLUESKY_ABS_SET_WAIT`` environment variable
+        ("1" or "true" means True), read when bluesky is imported; False if
+        unset.
     kwargs :
         passed to obj.set()
 

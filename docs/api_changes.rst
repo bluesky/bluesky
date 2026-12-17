@@ -8,6 +8,11 @@ Unreleased
 Added
 -----
 
+- The default for ``wait`` in ``bluesky.plan_stubs.abs_set`` and
+  ``bluesky.plan_stubs.rel_set`` can be set with the ``BLUESKY_ABS_SET_WAIT``
+  environment variable ("1" or "true" means wait), read when bluesky is
+  imported. If it is unset, the default stays False.
+  Passing ``wait`` explicitly still overrides it.
 - ``bluesky.plan_stubs.call_in_thread`` calls a blocking function in a worker
   thread, keeping the RunEngine's event loop free, and returns the function's
   result to the plan.  The function is called once: a plan paused while it runs
