@@ -1639,7 +1639,10 @@ was done afterward, we should include some metadata. We create a dictionary and
 pass it to :func:`~bluesky.preprocessors.run_decorator` (or, in the more
 verbose formulation, to :func:`~bluesky.plan_stubs.open_run`). The RunEngine
 will combine this metadata with any information provided by the user, as shown
-in the :ref:`the earlier section on metadata <tutorial_metadata>`.
+in the :ref:`earlier section on metadata <tutorial_metadata>`. You do not need
+to supply the plan's name or arguments: the RunEngine infers them from the
+outer generator. Supply ``plan_name`` explicitly if a wrapper should report a
+different name.
 
 .. code-block:: python
 
@@ -1648,16 +1651,10 @@ in the :ref:`the earlier section on metadata <tutorial_metadata>`.
         md = {
             # Human-friendly names of detector Devices (useful for searching)
             'detectors': [det.name for det in detectors],
-
-            # The Python 'repr's each argument to the plan
-            'plan_args': {'detectors': list(map(repr, detectors))},
-
-            # The name of this plan
-            'plan_name': 'one_run_one_event',
         }
 
         @bpp.stage_decorator(detectors)
-        @bpp.run_decorator(md)
+        @bpp.run_decorator(md=md)
         def inner():
             yield from bps.declare_stream(*detectors, name='primary')
             yield from bps.trigger_and_read(detectors)
@@ -1682,15 +1679,13 @@ purpose, implemented like so:
 
         _md = {
             'detectors': [det.name for det in detectors],
-            'plan_args': {'detectors': list(map(repr, detectors))},
-            'plan_name': 'one_run_one_event',
         }
 
         # If a key exists in md, it overwrites the default in _md.
         _md.update(md or {})
 
         @bpp.stage_decorator(detectors)
-        @bpp.run_decorator(_md)
+        @bpp.run_decorator(md=_md)
         def inner():
             yield from bps.declare_stream(*detectors, name='primary')
             yield from bps.trigger_and_read(detectors)

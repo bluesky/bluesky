@@ -110,19 +110,13 @@ def count(
         num_intervals = None
     else:
         num_intervals = num - 1
-    _md = {
+    _md: CustomPlanMetadata = {
         "detectors": [det.name for det in detectors],
         "num_points": num,
         "num_intervals": num_intervals,
         "shape": None if num is None else (num,),
-        "plan_args": {"detectors": list(map(repr, detectors)), "num": num, "delay": delay},
-        "plan_name": "count",
         "hints": {},
     }
-    # Only meaningful when there is a delay between more than one reading.
-    has_delay = isinstance(delay, Iterable) or delay != 0
-    if (num is None or num > 1) and has_delay:
-        _md["plan_args"]["delay_after_completion"] = delay_after_completion  # type: ignore
     _md.update(md or {})
     _md["hints"].setdefault("dimensions", [(("time",), "primary")])  # type: ignore
 
@@ -219,14 +213,12 @@ def list_scan(
     motor_names = list(lengths.keys())
 
     num_intervals: int = (length or 1) - 1
-    _md = {
+    _md: CustomPlanMetadata = {
         "detectors": [det.name for det in detectors],
         "motors": motor_names,
         "num_points": length,
         "num_intervals": num_intervals,
         "shape": (length,),
-        "plan_args": {"detectors": list(map(repr, detectors)), "args": md_args, "per_step": repr(per_step)},
-        "plan_name": "list_scan",
         "plan_pattern": "inner_list_product",
         "plan_pattern_module": plan_patterns.__name__,
         "plan_pattern_args": dict(args=md_args),  # noqa: C408
@@ -289,15 +281,12 @@ def rel_list_scan(
     :func:`bluesky.plans.rel_list_grid_scan`
     """
     # TODO read initial positions (redundantly) so they can be put in md here
-    _md = {"plan_name": "rel_list_scan"}
-    _md.update(md or {})
-
     motors = [motor for motor, pos_list in partition(2, args)]
 
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_relative_list_scan():
-        return (yield from list_scan(detectors, *args, per_step=per_step, md=_md))
+        return (yield from list_scan(detectors, *args, per_step=per_step, md=md))
 
     return (yield from inner_relative_list_scan())
 
@@ -362,8 +351,6 @@ def list_grid_scan(
         "shape": tuple(shape),
         "extents": tuple([min(pos_list), max(pos_list)] for motor, pos_list in partition(2, args)),
         "snake_axes": repr(snake_axes),
-        "plan_args": {"detectors": list(map(repr, detectors)), "args": md_args, "per_step": repr(per_step)},
-        "plan_name": "list_grid_scan",
         "plan_pattern": "outer_list_product",
         "plan_pattern_args": dict(args=md_args, snake_axes=repr(snake_axes)),  # noqa: C408
         "plan_pattern_module": plan_patterns.__name__,
@@ -430,15 +417,12 @@ def rel_list_grid_scan(
     :func:`bluesky.plans.rel_list_scan`
     """
     _check_detectors_type_input(detectors)
-    _md = {"plan_name": "rel_list_grid_scan"}
-    _md.update(md or {})
-
     motors = [motor for motor, pos_list in partition(2, args)]
 
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_relative_list_grid_scan():
-        return (yield from list_grid_scan(detectors, *args, snake_axes=snake_axes, per_step=per_step, md=_md))
+        return (yield from list_grid_scan(detectors, *args, snake_axes=snake_axes, per_step=per_step, md=md))
 
     return (yield from inner_relative_list_grid_scan())
 
@@ -485,15 +469,6 @@ def _scan_1d(
         "num_points": num,
         "num_intervals": num - 1,
         "shape": (num,),
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "num": num,
-            "motor": repr(motor),
-            "start": start,
-            "stop": stop,
-            "per_step": repr(per_step),
-        },
-        "plan_name": "scan",
         "plan_pattern": "linspace",
         "plan_pattern_module": "numpy",
         "plan_pattern_args": dict(start=start, stop=stop, num=num),  # noqa: C408
@@ -556,14 +531,12 @@ def _rel_scan_1d(
     --------
     :func:`bluesky.plans.scan`
     """
-    _md = {"plan_name": "rel_scan"}
-    _md.update(md or {})
     # TODO read initial positions (redundantly) so they can be put in md here
 
     @bpp.reset_positions_decorator([motor])
     @bpp.relative_set_decorator([motor])
     def inner_relative_scan():
-        return (yield from _scan_1d(detectors, motor, start, stop, num, per_step=per_step, md=_md))
+        return (yield from _scan_1d(detectors, motor, start, stop, num, per_step=per_step, md=md))
 
     return (yield from inner_relative_scan())
 
@@ -610,15 +583,6 @@ def log_scan(
         "num_points": num,
         "num_intervals": num - 1,
         "shape": (num,),
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "num": num,
-            "start": start,
-            "stop": stop,
-            "motor": repr(motor),
-            "per_step": repr(per_step),
-        },
-        "plan_name": "log_scan",
         "plan_pattern": "logspace",
         "plan_pattern_module": "numpy",
         "plan_pattern_args": dict(start=start, stop=stop, num=num),  # noqa: C408
@@ -685,14 +649,12 @@ def rel_log_scan(
     --------
     :func:`bluesky.plans.log_scan`
     """
-    # TODO read initial positions (redundantly) so they can be put in md here
-    _md = {"plan_name": "rel_log_scan"}
-    _md.update(md or {})
 
+    # TODO read initial positions (redundantly) so they can be put in md here
     @bpp.reset_positions_decorator([motor])
     @bpp.relative_set_decorator([motor])
     def inner_relative_log_scan():
-        return (yield from log_scan(detectors, motor, start, stop, num, per_step=per_step, md=_md))
+        return (yield from log_scan(detectors, motor, start, stop, num, per_step=per_step, md=md))
 
     return (yield from inner_relative_log_scan())
 
@@ -750,18 +712,6 @@ def adaptive_scan(
     _md = {
         "detectors": [det.name for det in detectors],
         "motors": [motor.name],
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "motor": repr(motor),
-            "start": start,
-            "stop": stop,
-            "min_step": min_step,
-            "max_step": max_step,
-            "target_delta": target_delta,
-            "backstep": backstep,
-            "threshold": threshold,
-        },
-        "plan_name": "adaptive_scan",
         "hints": {},
     }
     _md.update(md or {})
@@ -882,8 +832,6 @@ def rel_adaptive_scan(
     --------
     :func:`bluesky.plans.adaptive_scan`
     """
-    _md = {"plan_name": "rel_adaptive_scan"}
-    _md.update(md or {})
 
     @bpp.reset_positions_decorator([motor])
     @bpp.relative_set_decorator([motor])
@@ -900,7 +848,7 @@ def rel_adaptive_scan(
                 target_delta,
                 backstep,
                 threshold,
-                md=_md,
+                md=md,
             )
         )
 
@@ -990,15 +938,6 @@ def tune_centroid(
     _md = {
         "detectors": [det.name for det in detectors],
         "motors": [motor.name],
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "motor": repr(motor),
-            "start": start,
-            "stop": stop,
-            "num": num,
-            "min_step": min_step,
-        },
-        "plan_name": "tune_centroid",
         "hints": {},
     }
     _md.update(md or {})
@@ -1108,12 +1047,6 @@ def scan_nd(
         "num_points": len(cycler),
         "num_intervals": len(cycler) - 1,
         "shape": (len(cycler),),
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "cycler": repr(cycler),
-            "per_step": repr(per_step),
-        },
-        "plan_name": "scan_nd",
         "hints": {},
     }
     _md.update(md or {})
@@ -1223,8 +1156,6 @@ def inner_product_scan(
 ) -> MsgGenerator[None]:
     # For scan, num is the _last_ positional arg instead of the first one.
     # Notice the swapped order here.
-    md = md or {}
-    md.setdefault("plan_name", "inner_product_scan")
     yield from scan(detectors, *args, num, per_step=None, md=md)
 
 
@@ -1296,14 +1227,7 @@ def scan(
     motor_names = tuple(motor.name for motor, start, stop in partition(3, args))
     md = md or {}
     _md = {
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "num": num,
-            "args": md_args,
-            "per_step": repr(per_step),
-        },
         "shape": (num,),
-        "plan_name": "scan",
         "plan_pattern": "inner_product",
         "plan_pattern_module": plan_patterns.__name__,
         "plan_pattern_args": dict(num=num, args=md_args),  # noqa: C408
@@ -1497,8 +1421,6 @@ def grid_scan(
         "extents": tuple([start, stop] for motor, start, stop, num, snake in chunk_args),
         "snaking": tuple(snake for motor, start, stop, num, snake in chunk_args),
         # 'num_points': inserted by scan_nd
-        "plan_args": {"detectors": list(map(repr, detectors)), "args": md_args, "per_step": repr(per_step)},
-        "plan_name": "grid_scan",
         "plan_pattern": "outer_product",
         "plan_pattern_args": dict(args=md_args),  # noqa: C408
         "plan_pattern_module": plan_patterns.__name__,
@@ -1562,14 +1484,12 @@ def rel_grid_scan(
     # Notes: the deprecated function call is also supported. See the notes
     #   following the docstring for 'grid_scan' function
 
-    _md = {"plan_name": "rel_grid_scan"}
-    _md.update(md or {})
     motors = [m[0] for m in plan_patterns.chunk_outer_product_args(args)]
 
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_rel_grid_scan():
-        return (yield from grid_scan(detectors, *args, snake_axes=snake_axes, per_step=per_step, md=_md))
+        return (yield from grid_scan(detectors, *args, snake_axes=snake_axes, per_step=per_step, md=md))
 
     return (yield from inner_rel_grid_scan())
 
@@ -1583,8 +1503,6 @@ def relative_inner_product_scan(  # type: ignore
 ) -> MsgGenerator[str]:
     # For rel_scan, num is the _last_ positional arg instead of the first one.
     # Notice the swapped order here.
-    md = md or {}
-    md.setdefault("plan_name", "relative_inner_product_scan")
     yield from rel_scan(detectors, *args, num, per_step=per_step, md=md)
 
 
@@ -1630,15 +1548,12 @@ def rel_scan(
     :func:`bluesky.plans.scan_nd`
     """
     _check_detectors_type_input(detectors)
-    _md = {"plan_name": "rel_scan"}
-    md = md or {}
-    _md.update(md)
     motors = [motor for motor, start, stop in partition(3, args)]
 
     @bpp.reset_positions_decorator(motors)
     @bpp.relative_set_decorator(motors)
     def inner_rel_scan():
-        return (yield from scan(detectors, *args, num=num, per_step=per_step, md=_md))
+        return (yield from scan(detectors, *args, num=num, per_step=per_step, md=md))
 
     return (yield from inner_rel_scan())
 
@@ -1670,13 +1585,6 @@ def tweak(
     _md = {
         "detectors": [detector.name],
         "motors": [motor.name],
-        "plan_args": {
-            "detector": repr(detector),
-            "target_field": target_field,
-            "motor": repr(motor),
-            "step": step,
-        },
-        "plan_name": "tweak",
         "hints": {},
     }
     try:
@@ -1803,22 +1711,7 @@ def spiral_fermat(
     pattern_args["x_motor"] = repr(x_motor)
     pattern_args["y_motor"] = repr(y_motor)
     _md = {
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "x_motor": repr(x_motor),
-            "y_motor": repr(y_motor),
-            "x_start": x_start,
-            "y_start": y_start,
-            "x_range": x_range,
-            "y_range": y_range,
-            "dr": dr,
-            "factor": factor,
-            "dr_y": dr_y,
-            "tilt": tilt,
-            "per_step": repr(per_step),
-        },
         "extents": tuple([[x_start - x_range, x_start + x_range], [y_start - y_range, y_start + y_range]]),  # noqa: C409
-        "plan_name": "spiral_fermat",
         "plan_pattern": "spiral_fermat",
         "plan_pattern_module": plan_patterns.__name__,
         "plan_pattern_args": pattern_args,
@@ -1885,8 +1778,6 @@ def rel_spiral_fermat(
     :func:`bluesky.plans.rel_spiral`
     :func:`bluesky.plans.spiral_fermat`
     """
-    _md = {"plan_name": "rel_spiral_fermat"}
-    _md.update(md or {})
 
     @bpp.reset_positions_decorator([x_motor, y_motor])
     @bpp.relative_set_decorator([x_motor, y_motor])
@@ -1905,7 +1796,7 @@ def rel_spiral_fermat(
                 dr_y=dr_y,
                 tilt=tilt,
                 per_step=per_step,
-                md=_md,
+                md=md,
             )
         )
 
@@ -1984,22 +1875,7 @@ def spiral(
     pattern_args["x_motor"] = repr(x_motor)
     pattern_args["y_motor"] = repr(y_motor)
     _md = {
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "x_motor": repr(x_motor),
-            "y_motor": repr(y_motor),
-            "x_start": x_start,
-            "y_start": y_start,
-            "x_range": x_range,
-            "y_range": y_range,
-            "dr": dr,
-            "dr_y": dr_y,
-            "nth": nth,
-            "tilt": tilt,
-            "per_step": repr(per_step),
-        },
         "extents": tuple([[x_start - x_range, x_start + x_range], [y_start - y_range, y_start + y_range]]),  # noqa: C409
-        "plan_name": "spiral",
         "plan_pattern": "spiral",
         "plan_pattern_args": pattern_args,
         "plan_pattern_module": plan_patterns.__name__,
@@ -2063,8 +1939,6 @@ def rel_spiral(
     :func:`bluesky.plans.spiral`
     :func:`bluesky.plans.spiral_fermat`
     """
-    _md = {"plan_name": "rel_spiral"}
-    _md.update(md or {})
 
     @bpp.reset_positions_decorator([x_motor, y_motor])
     @bpp.relative_set_decorator([x_motor, y_motor])
@@ -2083,7 +1957,7 @@ def rel_spiral(
                 dr_y=dr_y,
                 tilt=tilt,
                 per_step=per_step,
-                md=_md,
+                md=md,
             )
         )
 
@@ -2157,19 +2031,6 @@ def spiral_square(
     pattern_args["x_motor"] = repr(x_motor)
     pattern_args["y_motor"] = repr(y_motor)
     _md = {
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "x_motor": repr(x_motor),
-            "y_motor": repr(y_motor),
-            "x_center": x_center,
-            "y_center": y_center,
-            "x_range": x_range,
-            "y_range": y_range,
-            "x_num": x_num,
-            "y_num": y_num,
-            "per_step": repr(per_step),
-        },
-        "plan_name": "spiral_square",
         "plan_pattern": "spiral_square",
         "shape": (y_num, x_num),
         "extents": (
@@ -2233,8 +2094,6 @@ def rel_spiral_square(
     :func:`bluesky.plans.spiral_fermat`
     :func:`bluesky.plans.relative_spiral_fermat`
     """
-    _md = {"plan_name": "rel_spiral_square"}
-    _md.update(md or {})
 
     @bpp.reset_positions_decorator([x_motor, y_motor])
     @bpp.relative_set_decorator([x_motor, y_motor])
@@ -2251,7 +2110,7 @@ def rel_spiral_square(
                 x_num,
                 y_num,
                 per_step=per_step,
-                md=_md,
+                md=md,
             )
         )
 
@@ -2315,11 +2174,9 @@ def ramp_plan(
 
         In seconds.
     """
-    _md = {"plan_name": "ramp_plan"}
-    _md.update(md or {})
 
     @bpp.monitor_during_decorator((monitor_sig,))
-    @bpp.run_decorator(md=_md)
+    @bpp.run_decorator(md=md)
     def polling_plan():
         fail_time = None
         if timeout is not None:
@@ -2444,23 +2301,9 @@ def x2x_scan(
 
 
     """
-    _md = {
-        "plan_name": "x2x_scan",
-        "plan_args": {
-            "detectors": list(map(repr, detectors)),
-            "motor1": motor1.name,
-            "motor2": motor2.name,
-            "start": start,
-            "stop": stop,
-            "num": num,
-            "per_step": repr(per_step),
-        },
-    }
-
-    _md.update(md or {})
     return (
         yield from relative_inner_product_scan(
-            detectors, num, motor1, start, stop, motor2, start / 2, stop / 2, per_step=per_step, md=_md
+            detectors, num, motor1, start, stop, motor2, start / 2, stop / 2, per_step=per_step, md=md
         )
     )
 

@@ -19,7 +19,7 @@ from itertools import count
 from warnings import warn
 
 import event_model
-from event_model import DocumentNames
+from event_model import DocumentNames, PlanInformation
 from opentelemetry import trace
 from opentelemetry.trace import Span
 
@@ -65,6 +65,7 @@ from .utils import (
     SigintHandler,
     Subscribers,
     ensure_generator,
+    get_plan_information,
     normalize_subs_input,
     sanitize_np,
     single_gen,
@@ -743,6 +744,7 @@ class RunEngine:
         self._task_fut = None
         self._pardon_failures = asyncio.Event()
         self._plan = None
+        self._plan_metadata: PlanInformation | None = None
         self._interrupted = False
 
         # Unsubscribe for per-run callbacks.
@@ -948,14 +950,16 @@ class RunEngine:
         self._clear_call_cache()
         self._clear_run_cache()  # paranoia, in case of previous bad exit
 
+        gen = ensure_generator(plan)
+        self._plan_metadata = get_plan_information(plan)
+
         for name, funcs in normalize_subs_input(subs).items():
             for func in funcs:
                 self._temp_callback_ids.add(self.subscribe(func, name))
 
-        self._plan = plan  # type: ignore # this ref is just used for metadata introspection
+        self._plan = plan  # type: ignore
         self._metadata_per_call.update(metadata_kw)
 
-        gen = ensure_generator(plan)
         for wrapper_func in self.preprocessors:
             gen = wrapper_func(gen)
 
@@ -1874,18 +1878,11 @@ class RunEngine:
         # Run scan_id calculation method
         self.md["scan_id"] = await maybe_await(self.scan_id_source(self.md))
 
-        # For metadata below, info about plan passed to self.__call__ for.
-        plan_type = type(self._plan).__name__
-        plan_name = getattr(self._plan, "__name__", "")
-
         # Combine metadata, in order of decreasing precedence:
         md = ChainMap(
             self._metadata_per_call,  # from kwargs to self.__call__
             msg.kwargs,  # from 'open_run' Msg
-            {
-                "plan_type": plan_type,  # computed from self._plan
-                "plan_name": plan_name,
-            },
+            self._plan_metadata or {},  # captured before executing the plan
             self.md,
         )  # stateful, persistent metadata
         # The metadata is final. Validate it now, at the last moment.

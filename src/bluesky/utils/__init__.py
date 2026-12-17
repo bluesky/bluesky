@@ -5,6 +5,7 @@ import dataclasses
 import datetime
 import inspect
 import itertools
+import json
 import math
 import operator
 import os
@@ -35,6 +36,7 @@ import msgpack
 import msgpack_numpy
 import numpy as np
 from cycler import Cycler, cycler
+from event_model import PlanInformation
 from event_model.documents import Document, Event, EventDescriptor, RunStart, RunStop
 from tqdm import tqdm
 from tqdm.utils import _screen_shape_wrapper, _term_move_up, _unicode
@@ -223,6 +225,81 @@ class RampFail(RuntimeError): ...
 
 
 PLAN_TYPES: tuple[type, ...] = (types.GeneratorType, types.CoroutineType)
+JSONValue: TypeAlias = str | int | float | bool | list["JSONValue"] | dict[str, "JSONValue"] | None
+
+
+def _serialize_json_key(key: Any) -> str:
+    if isinstance(key, str):
+        return key
+    if key is None or isinstance(key, (int, float)):
+        try:
+            return json.dumps(key, allow_nan=False)
+        except ValueError:
+            pass
+    return repr(key)
+
+
+def _make_serializable(item: Any, ancestors: set[int] | None = None) -> JSONValue:
+    """Snapshot a value as JSON data, using repr for unsupported values within containers."""
+    if not isinstance(item, (dict, list, tuple)):
+        try:
+            # A model instance implies Pydantic is already imported.
+            if sys.modules.get("pydantic") is not None:
+                import pydantic
+
+                if isinstance(item, pydantic.BaseModel) and hasattr(pydantic.BaseModel, "model_dump_json"):
+                    return json.loads(item.model_dump_json())
+            return json.loads(json.dumps(item))
+        except (TypeError, ValueError, RecursionError):
+            return repr(item)
+
+    if ancestors is None:
+        ancestors = set()
+    container_id = id(item)
+    if container_id in ancestors:
+        return repr(item)
+    ancestors.add(container_id)
+    try:
+        if isinstance(item, dict):
+            return {_serialize_json_key(key): _make_serializable(child, ancestors) for key, child in item.items()}
+        return [_make_serializable(child, ancestors) for child in item]
+    finally:
+        ancestors.remove(container_id)
+
+
+def get_plan_information(plan: Iterable[Msg]) -> PlanInformation:
+    """Return the plan's name, type, and arguments without advancing it.
+
+    The type describes the original plan, before unwrapping. Call before
+    iteration to capture the original argument values.
+    """
+    plan_type = type(plan).__name__
+    while isinstance(plan, Plan):
+        plan = plan._iter
+    if not isinstance(plan, types.GeneratorType):
+        return PlanInformation(
+            plan_name=getattr(plan, "__name__", ""), plan_type=plan_type, plan_args={}, plan_kwargs={}
+        )
+
+    info = PlanInformation(plan_name=plan.gi_code.co_name, plan_type=plan_type, plan_args={}, plan_kwargs={})
+    if plan.gi_frame is None:
+        return info
+
+    parameters, varargs, varkw, values = inspect.getargvalues(plan.gi_frame)
+    positional_count = plan.gi_code.co_argcount
+    info["plan_args"].update(
+        (name, _make_serializable(values[name])) for name in parameters[:positional_count] if name in values
+    )
+    if varargs is not None:
+        info["plan_args"][varargs] = _make_serializable(values.get(varargs, ()))
+    info["plan_kwargs"].update(
+        (name, _make_serializable(values[name])) for name in parameters[positional_count:] if name in values
+    )
+    if varkw is not None:
+        info["plan_kwargs"].update(
+            (name, _make_serializable(value)) for name, value in values.get(varkw, {}).items()
+        )
+    return info
 
 
 def ensure_generator(plan):

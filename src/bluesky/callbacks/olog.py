@@ -14,11 +14,18 @@ TEMPLATES["long"] = """
 Scan Plan
 ---------
 {{ start.plan_name }}
-{% if 'plan_args' in start %}
+{% if start.plan_args is mapping %}
     {%- for k, v in start.plan_args | dictsort %}
         {{ k }}: {{ v }}
     {%-  endfor %}
+{% else %}
+    {%- for arg in start.plan_args | default([]) %}
+        {{ arg }}
+    {%- endfor %}
 {% endif %}
+{%- for k, v in start.plan_kwargs | default({}) | dictsort %}
+        {{ k }}: {{ v }}
+{%- endfor %}
 
 {% if 'signature' in start -%}
 Call:
@@ -27,7 +34,7 @@ Call:
 Metadata
 --------
 {% for k, v in start.items() -%}
-{%- if k not in ['plan_name', 'plan_args'] -%}{{ k }} : {{ v }}
+{%- if k not in ['plan_name', 'plan_args', 'plan_kwargs'] -%}{{ k }} : {{ v }}
 {% endif -%}
 {%- endfor -%}"""
 
@@ -35,9 +42,15 @@ TEMPLATES["desc"] = """
 {{- start.plan_name }} ['{{ start.uid[:6] }}'] (scan num: {{ start.scan_id }})"""
 
 TEMPLATES["call"] = """RE({{ start.plan_name }}(
-{%- for k, v in start.plan_args.items() %}{%- if not loop.first %}   {% endif %}{{ k }}={{ v }}
-{%- if not loop.last %},
-{% endif %}{% endfor %}))
+{%- set named_args = (start.plan_kwargs | default({})).items() | list %}
+{%- if start.plan_args is mapping %}
+    {%- set named_args = (start.plan_args.items() | list) + named_args %}
+{%- else %}
+    {%- set args = start.plan_args | default([]) %}
+    {{- args | join(',\n   ') }}
+    {%- if args and named_args %},{{ '\n   ' }}{% endif %}
+{%- endif %}
+{%- for k, v in named_args %}{{ k }}={{ v }}{{ ',\n   ' if not loop.last }}{% endfor %}))
 """
 
 

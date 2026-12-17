@@ -677,7 +677,17 @@ def test_call_in_thread_pause_waits_for_original_call(RE, rewindable):
     assert calls == [None]
 
 
-def test_call_in_thread_abort_ends_run(RE):
+def test_call_in_thread_abort_ends_run(RE, monkeypatch):
+    to_thread = asyncio.to_thread
+    worker_task = None
+
+    async def track_worker(*args, **kwargs):
+        nonlocal worker_task
+        worker_task = asyncio.current_task()
+        return await to_thread(*args, **kwargs)
+
+    monkeypatch.setattr(asyncio, "to_thread", track_worker)
+
     def func():
         RE.abort()  # while this call is in flight
         return "discarded"
@@ -691,6 +701,14 @@ def test_call_in_thread_abort_ends_run(RE):
         RE(plan())
     assert RE.state == "idle"
     assert results == []
+
+    # Abort ends the plan, not the worker. Wait for asyncio to finish the
+    # worker task before the RE fixture checks for pending tasks.
+    async def wait_for_worker():
+        assert worker_task is not None
+        await worker_task
+
+    asyncio.run_coroutine_threadsafe(wait_for_worker(), RE.loop).result(timeout=5)
 
 
 def test_call_in_thread_logs_failure_after_plan_ends(RE):
