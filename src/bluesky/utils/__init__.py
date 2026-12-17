@@ -240,9 +240,17 @@ def _serialize_json_key(key: Any) -> str:
 
 def _make_serializable(item: Any, ancestors: set[int] | None = None) -> JSONValue:
     """Snapshot a value as JSON data, using repr for unsupported values within containers."""
+    try:
+        model_dump_json = getattr(item, "model_dump_json", None)
+        if callable(model_dump_json):
+            return json.loads(model_dump_json())
+    except Exception:
+        # A custom serializer should not prevent the plan from running.
+        return repr(item)
+
     if not isinstance(item, (dict, list, tuple)):
         try:
-            return json.loads(json.dumps(item, allow_nan=False))
+            return json.loads(json.dumps(item))
         except (TypeError, ValueError, RecursionError):
             return repr(item)
 

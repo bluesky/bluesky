@@ -595,6 +595,36 @@ def test_wrapped_plan_metadata(RE, hw):
     assert {key: documents.start[0][key] for key in expected} == expected
 
 
+def test_plan_information_model_dump_json():
+    class Model:
+        def model_dump_json(self):
+            return '{"sample":"silicon","config":{"exposure":0.1,"repeats":3}}'
+
+    def scan(params, *, references):
+        yield
+
+    model = Model()
+    info = get_plan_information(scan(model, references=[model]))
+    expected = {"sample": "silicon", "config": {"exposure": 0.1, "repeats": 3}}
+    assert info["plan_args"] == {"params": expected}
+    assert info["plan_kwargs"] == {"references": [expected]}
+
+
+@pytest.mark.parametrize("result", ["invalid JSON", RuntimeError("serialization failed")])
+def test_plan_information_model_dump_json_fallback(result):
+    class Model:
+        def model_dump_json(self):
+            if isinstance(result, Exception):
+                raise result
+            return result
+
+    def scan(params):
+        yield
+
+    model = Model()
+    assert get_plan_information(scan(model))["plan_args"] == {"params": repr(model)}
+
+
 def test_plan_information_for_list():
     assert get_plan_information([]) == {
         "plan_name": "",
