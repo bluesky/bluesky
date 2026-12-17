@@ -62,6 +62,7 @@ dev = [
     "pickleshare",
     "pipdeptree",
     "pre-commit",
+    "pydantic>=2",
     "pydata-sphinx-theme>=0.12",
     "pyepics",
     "pyqt5",

@@ -12,6 +12,7 @@ import packaging
 import pandas as pd
 import pytest
 from cycler import cycler
+from pydantic import BaseModel
 
 import bluesky.plan_stubs as bps
 import bluesky.plans as bp
@@ -596,33 +597,38 @@ def test_wrapped_plan_metadata(RE, hw):
 
 
 def test_plan_information_model_dump_json():
-    class Model:
-        def model_dump_json(self):
-            return '{"sample":"silicon","config":{"exposure":0.1,"repeats":3}}'
+    class BaseModel1(BaseModel):
+        exposure: float
+        repeats: int
+
+    class BaseModel2(BaseModel):
+        sample: str
+        config: BaseModel1
 
     def scan(params, *, references):
         yield
 
-    model = Model()
+    model = BaseModel2(sample="silicon", config=BaseModel1(exposure=0.1, repeats=3))
     info = get_plan_information(scan(model, references=[model]))
     expected = {"sample": "silicon", "config": {"exposure": 0.1, "repeats": 3}}
     assert info["plan_args"] == {"params": expected}
     assert info["plan_kwargs"] == {"references": [expected]}
 
 
-@pytest.mark.parametrize("result", ["invalid JSON", RuntimeError("serialization failed")])
-def test_plan_information_model_dump_json_fallback(result):
-    class Model:
-        def model_dump_json(self):
-            if isinstance(result, Exception):
-                raise result
-            return result
+def test_plan_information_model_dump_json_fallback():
+    class Model(BaseModel):
+        device: Any
 
-    def scan(params):
+    class NotAModel:
+        def model_dump_json(self):
+            raise AssertionError("Only Pydantic models should use model_dump_json")
+
+    def scan(params, other):
         yield
 
-    model = Model()
-    assert get_plan_information(scan(model))["plan_args"] == {"params": repr(model)}
+    model = Model(device=object())
+    other = NotAModel()
+    assert get_plan_information(scan(model, other))["plan_args"] == {"params": repr(model), "other": repr(other)}
 
 
 def test_plan_information_for_list():

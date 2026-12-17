@@ -36,7 +36,7 @@ import msgpack
 import msgpack_numpy
 import numpy as np
 from cycler import Cycler, cycler
-from event_model import JSONValue, PlanInformation
+from event_model import PlanInformation
 from event_model.documents import Document, Event, EventDescriptor, RunStart, RunStop
 from tqdm import tqdm
 from tqdm.utils import _screen_shape_wrapper, _term_move_up, _unicode
@@ -225,6 +225,7 @@ class RampFail(RuntimeError): ...
 
 
 PLAN_TYPES: tuple[type, ...] = (types.GeneratorType, types.CoroutineType)
+JSONValue: TypeAlias = str | int | float | bool | list["JSONValue"] | dict[str, "JSONValue"] | None
 
 
 def _serialize_json_key(key: Any) -> str:
@@ -240,16 +241,14 @@ def _serialize_json_key(key: Any) -> str:
 
 def _make_serializable(item: Any, ancestors: set[int] | None = None) -> JSONValue:
     """Snapshot a value as JSON data, using repr for unsupported values within containers."""
-    try:
-        model_dump_json = getattr(item, "model_dump_json", None)
-        if callable(model_dump_json):
-            return json.loads(model_dump_json())
-    except Exception:
-        # A custom serializer should not prevent the plan from running.
-        return repr(item)
-
     if not isinstance(item, (dict, list, tuple)):
         try:
+            # A model instance implies Pydantic is already imported.
+            if sys.modules.get("pydantic") is not None:
+                import pydantic
+
+                if isinstance(item, pydantic.BaseModel) and hasattr(pydantic.BaseModel, "model_dump_json"):
+                    return json.loads(item.model_dump_json())
             return json.loads(json.dumps(item))
         except (TypeError, ValueError, RecursionError):
             return repr(item)

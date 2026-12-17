@@ -262,8 +262,8 @@ For each run, the RunEngine automatically records:
 * 'plan_type'--- e.g., the Python type of ``plan`` (e.g., 'generator')
 
 The RunEngine captures these arguments before the plan runs, including bound
-defaults. For objects with a callable ``model_dump_json`` method, the RunEngine
-decodes the returned JSON into metadata values, preserving nested fields.
+defaults. For Pydantic v2 ``BaseModel`` instances, the RunEngine decodes the JSON
+returned by ``model_dump_json()``, preserving nested fields.
 Dictionaries, lists, and tuples are processed recursively.
 For built-in plans, these fields replace the hand-written ``plan_args`` keys
 with the parameter names from the outer plan's signature.
