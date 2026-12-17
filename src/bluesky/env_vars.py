@@ -10,3 +10,5 @@ BLUESKY_FORCE_READ_ALL_ONE_MSG_PER_DEVICE = os.environ.get("BLUESKY_FORCE_READ_A
     "1",
     "true",
 )
+
+BLUESKY_SET_WAIT_DEFAULT = os.environ.get("BLUESKY_SET_WAIT_DEFAULT", "") in ("1", "true")
