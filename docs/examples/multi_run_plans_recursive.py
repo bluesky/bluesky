@@ -26,7 +26,7 @@ def factory(name, doc):
 rr = RunRouter([factory])
 RE.subscribe(rr)
 
-# Call counter and the maximum number calls
+# Call counter and the maximum number of calls
 n_calls, n_calls_max = 0, 3
 
 

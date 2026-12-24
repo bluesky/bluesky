@@ -47,7 +47,7 @@ def logbook_cb_factory(
     """Create a logbook run_start callback
 
     The returned function is suitable for registering as
-    a 'start' callback on the the BlueSky run engine.
+    a 'start' callback on the BlueSky run engine.
 
     Parameters
     ----------
@@ -116,7 +116,7 @@ def logbook_cb_factory(
 
 
 def call_str(start, call_template=None):
-    """Given a start document generate an evalable call scring
+    """Given a start document generate an evalable call string
 
     The default template assumes that `plan_args` and `plan_name`
     are at the top level of the document.
