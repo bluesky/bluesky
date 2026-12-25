@@ -31,7 +31,7 @@ Data from each run is bundled together via an assigned distinct Scan ID and UID.
 is also generated for each run, including mandatory 'start' and 'stop' documents. The documents
 can be processed by callbacks (such as BestEffortCallback) and saved to the database via Databroker.
 
-In the plan, the run may be defined by explicitely enclosing the code in `bps.open_run()` and
+In the plan, the run may be defined by explicitly enclosing the code in `bps.open_run()` and
 `bps.close_run()` stubs:
 
 .. code-block:: python
@@ -320,7 +320,7 @@ The identical result can be achieved by using `bpp.set_run_key_wrapper()`:
 
 .. code-block:: python
 
-    # Call counter and the maximum number calls
+    # Call counter and the maximum number of calls
     n_calls, n_calls_max = 0, 3
 
     def sim_plan_recursive(npts):

@@ -1471,7 +1471,7 @@ class TerminalProgressBar(ProgressBarBase):
             threading.Thread(target=self._ensure_draw, daemon=True).start()
 
         # Create a closure over self.update for each status object that
-        # implemets the 'watch' method.
+        # implements the 'watch' method.
         for st in status_objs:
             with self.lock:
                 if hasattr(st, "watch") and not st.done:

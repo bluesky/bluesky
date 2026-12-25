@@ -38,7 +38,7 @@ class NotebookProgressBar(ProgressBarBase):
         self.lock = RLock()
 
         # Create a closure over self.update for each status object that
-        # implemets the 'watch' method.
+        # implements the 'watch' method.
         for st in status_objs:
             with self.lock:
                 if hasattr(st, "watch") and not st.done:
@@ -209,7 +209,7 @@ def pbar_manager_for_notebook(delay_draw: float = 0.2) -> ProgressBarManager:
     Returns
     -------
     ProgressBarManager
-        A manager that creates progress bars for Jupuyter notebooks
+        A manager that creates progress bars for Jupyter notebooks
     """
 
     return ProgressBarManager(partial(NotebookProgressBar, delay_draw=delay_draw))

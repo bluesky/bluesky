@@ -486,7 +486,7 @@ def chunk_outer_product_args(args, pattern=None):
         indicating whether to following snake-like, winding trajectory or a
         simple left-to-right trajectory.
     pattern: OuterProductArgsPattern
-        If pattern of 'args' is known, then it can be explicitely specified.
+        If pattern of 'args' is known, then it can be explicitly specified.
         In this case the automated recognition of the pattern is not performed
         and consistency of the argument list is not verified. Use
         `classify_outer_product_args_pattern` to verify consistency of `args`.

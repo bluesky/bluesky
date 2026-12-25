@@ -22,7 +22,7 @@ moved to ophyd.sim. Update imports to suppress this warning.
     from ophyd.sim import *  # noqa: F403, F401
 
 
-# These are very old, raw implementations of 'plans' the pre-date the
+# These are very old, raw implementations of 'plans' that pre-date the
 # bluesky.plans module. They are not documented or (we hope) used in
 # production, but they are still used in tests.
 
@@ -101,7 +101,7 @@ def wait_complex(det, motors):
     for motor in motors[:-1]:
         yield Msg("set", motor, 5, group="A")
 
-    # ...but put the last motor is separate group.
+    # ...but put the last motor in a separate group.
     yield Msg("set", motors[-1], 5, group="B")
     # Wait for everything in group 'A' to report done.
     yield Msg("wait", None, group="A")

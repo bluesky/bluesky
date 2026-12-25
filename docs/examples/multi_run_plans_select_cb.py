@@ -20,7 +20,7 @@ RE.subscribe(db.insert)
 def factory(name, doc):
     # Runs may be subscribed to different sets of callbacks. Metadata from start
     #   document may be used to identify, which run is currently being started.
-    #   In this example, the run key is explicitely added to the start document
+    #   In this example, the run key is explicitly added to the start document
     #   and used to identify runs, but other data can be similarly used.
     cb_list = []
     if doc["run_key"] == "run_1":
