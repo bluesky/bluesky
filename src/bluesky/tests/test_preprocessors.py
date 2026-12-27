@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -8,6 +10,7 @@ from bluesky.preprocessors import (
     contingency_wrapper,
     lazily_stage_decorator,
     msg_mutator,
+    stage_wrapper,
 )
 from bluesky.protocols import HasHints, HasParent, Movable, Stageable
 from bluesky.run_engine import RequestStop
@@ -166,3 +169,74 @@ def test_lazily_stage_decorator_with_nested_devices():
 
     commands = [m.command for m in plan()]
     assert commands == ["stage", "set", "wait", "set", "wait", "set", "wait", "unstage"]
+
+
+def test_stage_wrapper_preserves_plan_exception_when_unstage_fails_pending_status(single_RE, caplog):
+    class MiniStatus:
+        def __init__(self):
+            self._exc = None
+            self._done = False
+            self._callbacks = []
+
+        def add_callback(self, cb):
+            if self._done:
+                cb(self)
+            else:
+                self._callbacks.append(cb)
+
+        def fail(self, exc):
+            self._exc, self._done = exc, True
+            for cb in self._callbacks:
+                cb(self)
+
+        def exception(self, timeout=0.0):
+            return self._exc
+
+        @property
+        def done(self):
+            return self._done
+
+        @property
+        def success(self):
+            return self._done and self._exc is None
+
+    class CancelOnUnstage:
+        name = "dev"
+        parent = None
+
+        def __init__(self):
+            self._status = None
+
+        def stage(self):
+            return []
+
+        def unstage(self):
+            if self._status is not None:
+                self._status.fail(asyncio.CancelledError())
+            return []
+
+        def kickoff(self):
+            s = MiniStatus()
+            s._done = True
+            return s
+
+        def complete(self):
+            self._status = MiniStatus()
+            return self._status
+
+    def failing_plan(dev):
+        yield from bps.complete(dev, group="g")
+        yield from bps.null()
+        raise RuntimeError("the real error")
+
+    dev = CancelOnUnstage()
+    with (
+        caplog.at_level(logging.ERROR, logger="bluesky"),
+        pytest.raises(RuntimeError, match="the real error") as exc_info,
+    ):
+        single_RE(stage_wrapper(failing_plan(dev), [dev]))
+
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__context__ is None
+    assert "FailedStatus" in caplog.text
+    assert "CancelledError" in caplog.text
