@@ -16,6 +16,10 @@ Added
 Fixed
 -----
 
+- ``bluesky.preprocessors.finalize_wrapper`` and
+  ``bluesky.preprocessors.finalize_decorator`` log exceptions raised by the
+  final plan when the wrapped plan has already raised an exception,
+  re-raising the original plan exception instead of replacing it.
 - An Event Descriptor's ``hints`` only list fields that are among its
   ``data_keys``.  A device hinting a field it did not describe produced a
   descriptor whose hints named data that was never recorded.

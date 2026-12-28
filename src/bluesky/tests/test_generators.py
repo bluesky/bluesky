@@ -1,3 +1,4 @@
+import logging
 import uuid
 from collections import deque
 from itertools import zip_longest
@@ -6,6 +7,7 @@ import pytest
 
 from bluesky import Msg
 from bluesky.preprocessors import (
+    finalize_decorator,
     finalize_wrapper,
     msg_mutator,
     pchain,
@@ -15,7 +17,7 @@ from bluesky.preprocessors import (
 from bluesky.preprocessors import (
     single_gen as single_message_gen,
 )
-from bluesky.utils import ensure_generator
+from bluesky.utils import FailedPause, RequestAbort, RequestStop, ensure_generator
 
 
 class EchoException(Exception): ...
@@ -192,6 +194,123 @@ def test_finialize_fail():
     _verify_msg_seq(
         msgs, m_len=total, cmd_sq=[fail_cmd] + [cmd] * num, args_sq=[()] * total, kwargs_sq=[{}] * total
     )
+
+
+def test_finalize_failure_does_not_replace_plan_exception(caplog):
+    def erroring_plan():
+        yield Msg("echo", None)
+        raise RuntimeError("the real error")
+
+    def erroring_final_plan():
+        yield Msg("echo", None)
+        raise ValueError("cleanup failed")
+
+    plan = finalize_wrapper(erroring_plan(), erroring_final_plan())
+    with (
+        caplog.at_level(logging.ERROR, logger="bluesky"),
+        pytest.raises(RuntimeError, match="the real error") as exc_info,
+    ):
+        EchoRE(plan)
+    assert exc_info.value.__cause__ is None
+    assert exc_info.value.__context__ is None
+    assert "final plan raised an exception" in caplog.text
+    assert "ValueError: cleanup failed" in caplog.text
+
+
+def test_finalize_failure_without_plan_exception_propagates():
+    def erroring_final_plan():
+        yield Msg("echo", None)
+        raise ValueError("cleanup failed")
+
+    plan = finalize_wrapper(echo_plan(command="echo", num=1), erroring_final_plan())
+    with pytest.raises(ValueError, match="cleanup failed"):
+        EchoRE(plan)
+
+
+def test_finalize_decorator_failure_does_not_replace_plan_exception(caplog):
+    def erroring_final_plan():
+        yield Msg("echo", None)
+        raise ValueError("cleanup failed")
+
+    @finalize_decorator(erroring_final_plan)
+    def erroring_plan():
+        yield Msg("echo", None)
+        raise RuntimeError("the real error")
+
+    with (
+        caplog.at_level(logging.ERROR, logger="bluesky"),
+        pytest.raises(RuntimeError, match="the real error"),
+    ):
+        EchoRE(erroring_plan())
+    assert "final plan raised an exception" in caplog.text
+    assert "ValueError: cleanup failed" in caplog.text
+
+
+def test_finalize_base_exception_in_cleanup_propagates():
+    class CustomBaseError(BaseException):
+        pass
+
+    def erroring_plan():
+        yield Msg("echo", None)
+        raise RuntimeError("the real error")
+
+    def base_erroring_final_plan():
+        yield Msg("echo", None)
+        raise CustomBaseError("fatal")
+
+    plan = finalize_wrapper(erroring_plan(), base_erroring_final_plan())
+    with pytest.raises(CustomBaseError, match="fatal"):
+        EchoRE(plan)
+
+
+@pytest.mark.parametrize("control_exc_cls", [RequestAbort, RequestStop, FailedPause])
+def test_finalize_control_exception_in_cleanup_propagates(control_exc_cls):
+    def erroring_plan():
+        yield Msg("echo", None)
+        raise RuntimeError("the real error")
+
+    def control_exc_final_plan():
+        yield Msg("echo", None)
+        raise control_exc_cls()
+
+    plan = finalize_wrapper(erroring_plan(), control_exc_final_plan())
+    with pytest.raises(control_exc_cls):
+        EchoRE(plan)
+
+
+def test_finalize_pause_for_debug_runs_cleanup_when_pause_aborted():
+    ran_cleanup = False
+
+    def erroring_plan():
+        yield Msg("echo", None)
+        raise RuntimeError("the real error")
+
+    def cleanup_plan():
+        nonlocal ran_cleanup
+        yield Msg("cleanup", None)
+        ran_cleanup = True
+
+    plan = finalize_wrapper(erroring_plan(), cleanup_plan(), pause_for_debug=True)
+    assert next(plan) == Msg("echo", None)
+    assert next(plan) == Msg("pause", None, defer=False)
+    assert plan.throw(RequestAbort()) == Msg("cleanup", None)
+    with pytest.raises(RequestAbort):
+        next(plan)
+    assert ran_cleanup
+
+
+def test_finalize_pause_for_debug_closeable():
+    def erroring_plan():
+        yield Msg("echo", None)
+        raise RuntimeError("the real error")
+
+    def cleanup_plan():
+        yield Msg("cleanup", None)
+
+    plan = finalize_wrapper(erroring_plan(), cleanup_plan(), pause_for_debug=True)
+    assert next(plan) == Msg("echo", None)
+    assert next(plan) == Msg("pause", None, defer=False)
+    plan.close()
 
 
 def test_finialize_pause():

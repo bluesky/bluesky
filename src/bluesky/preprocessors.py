@@ -1,3 +1,4 @@
+import logging
 import uuid
 from collections import ChainMap, OrderedDict, deque
 from collections.abc import Iterable
@@ -16,6 +17,7 @@ from .plan_stubs import (
     unstage_all,
 )
 from .utils import (
+    FailedPause,
     Msg,
     RunEngineControlException,
     ensure_generator,
@@ -28,6 +30,8 @@ from .utils import (
     single_gen,
 )
 from .utils import short_uid as _short_uid
+
+logger = logging.getLogger(__name__)
 
 # Commands whose object should be lazily staged before the message is processed.
 _LAZY_STAGE_COMMANDS = {"read", "set", "trigger", "kickoff"}
@@ -554,14 +558,19 @@ def finalize_wrapper(plan, final_plan, *, pause_for_debug=False):
     else:
         final_plan_instance = final_plan
     cleanup = True
+    plan_failed = False
     try:
-        ret = yield from plan
+        try:
+            ret = yield from plan
+        except GeneratorExit:
+            raise
+        except BaseException:
+            plan_failed = True
+            if pause_for_debug:
+                yield from pause()
+            raise
     except GeneratorExit:
         cleanup = False
-        raise
-    except BaseException:
-        if pause_for_debug:
-            yield from pause()
         raise
     finally:
         # if the exception raised in `GeneratorExit` that means
@@ -574,7 +583,18 @@ def finalize_wrapper(plan, final_plan, *, pause_for_debug=False):
 
         # https://docs.python.org/3/reference/expressions.html?#generator.close
         if cleanup:
-            yield from ensure_generator(final_plan_instance)
+            try:
+                yield from ensure_generator(final_plan_instance)
+            except (RunEngineControlException, FailedPause):
+                raise
+            except Exception:
+                if not plan_failed:
+                    raise
+                logger.exception(
+                    "The final plan raised an exception while handling "
+                    "an exception from the plan; re-raising the original "
+                    "exception."
+                )
     return ret
 
 
@@ -699,25 +719,7 @@ def finalize_decorator(final_plan):
                 )
             final_plan_instance = final_plan()
             plan = gen_func(*inner_args, **inner_kwargs)
-            cleanup = True
-            try:
-                ret = yield from plan
-            except GeneratorExit:
-                cleanup = False
-                raise
-            finally:
-                # if the exception raised in `GeneratorExit` that means
-                # someone called `gen.close()` on this generator.  In those
-                # cases generators must either re-raise the GeneratorExit or
-                # raise a different exception.  Trying to yield any values
-                # results in a RuntimeError being raised where `close` is
-                # called.  Thus, we catch, the GeneratorExit, disable cleanup
-                # and then re-raise
-
-                # https://docs.python.org/3/reference/expressions.html?#generator.close
-                if cleanup:
-                    yield from ensure_generator(final_plan_instance)
-            return ret
+            return (yield from finalize_wrapper(plan, final_plan_instance))
 
         return dec_inner
 
